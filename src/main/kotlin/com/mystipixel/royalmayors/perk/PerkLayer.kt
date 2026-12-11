@@ -26,7 +26,13 @@ import org.bukkit.entity.Player
  */
 object PerkLayer {
 
-    private class Compiled(val player: PerkHolder?, val minister: PerkHolder?, val minion: PerkHolder?)
+    // section = the perk file this version was compiled from, so server-wide values match the kept version
+    private class Compiled(
+        val player: PerkHolder?,
+        val minister: PerkHolder?,
+        val minion: PerkHolder?,
+        val section: org.bukkit.configuration.ConfigurationSection
+    )
 
     // Effects that would leave something behind when the term ends.
     private val refusedOnMinions = setOf("minion_capacity")
@@ -73,7 +79,8 @@ object PerkLayer {
                     compilePerkHolder(plugin, NamespacedKey(plugin, "minister_$id"), section, "minister-effects",
                         ViolationContext(plugin, "$base minister"), incomplete = mark),
                     compilePerkHolder(plugin, NamespacedKey(plugin, "minion_$id"), section, "minion-effects",
-                        ViolationContext(plugin, "$base minions"), refusedOnMinions, mark)
+                        ViolationContext(plugin, "$base minions"), refusedOnMinions, mark),
+                    section
                 )
                 val previous = compiled[id]
                 out[id] = if (incomplete && previous != null) previous else fresh
@@ -106,7 +113,7 @@ object PerkLayer {
             val c = compiled[id] ?: continue
             c.player?.let { players += SimpleProvidedHolder(it) }
             c.minion?.let { minions += SimpleProvidedHolder(it) }
-            collectServerModifiers(content, id, "effects", server)
+            collectServerModifiers(c, "effects", server)
         }
         office.effectiveMinisterPerk()?.let { id ->
             val c = compiled[id]
@@ -114,7 +121,7 @@ object PerkLayer {
                 val holder = c.minister ?: c.player
                 holder?.let { players += SimpleProvidedHolder(it) }
                 c.minion?.let { minions += SimpleProvidedHolder(it) }
-                collectServerModifiers(content, id, if (c.minister != null) "minister-effects" else "effects", server)
+                collectServerModifiers(c, if (c.minister != null) "minister-effects" else "effects", server)
             }
         }
         playerHolders = players
@@ -125,8 +132,8 @@ object PerkLayer {
     }
 
     // Server-wide value of each royal_modifier key: the plain number from the file, conditions ignored.
-    private fun collectServerModifiers(content: Content, perkId: String, path: String, into: MutableMap<String, Double>) {
-        val section = content.perk(perkId)?.section() ?: return
+    private fun collectServerModifiers(compiled: Compiled, path: String, into: MutableMap<String, Double>) {
+        val section = compiled.section
         for (raw in section.getMapList(path)) {
             if (raw["id"]?.toString() != "royal_modifier") {
                 continue

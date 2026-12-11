@@ -13,6 +13,7 @@ import com.mystipixel.royalmayors.election.CastResult;
 import com.mystipixel.royalmayors.election.DrawnCandidate;
 import com.mystipixel.royalmayors.election.ElectionService;
 import com.mystipixel.royalmayors.election.Office;
+import com.mystipixel.royalmayors.election.Reminders;
 import com.mystipixel.royalmayors.election.Snapshot;
 import com.mystipixel.royalmayors.integrity.AddressCheck;
 import com.mystipixel.royalmayors.integrity.Eligibility;
@@ -202,13 +203,7 @@ public final class MayorController implements Listener {
         if (next.electionOpen()) {
             long left = election.closesAt() - next.now();
             long length = election.closesAt() - election.opensAt();
-            boolean due = false;
-            for (Duration reminder : settings().reminders) {
-                String key = election.id() + ":" + reminder.toSeconds();
-                if (left <= reminder.toMillis() && remindersSent.add(key) && reminder.toMillis() < length) {
-                    due = true;
-                }
-            }
+            boolean due = Reminders.due(settings().reminders, election.id(), left, length, remindersSent);
             if (due && !firstApply) {
                 broadcast("announce-reminder", "time", Durations.format(Duration.ofMillis(left)));
             }
@@ -230,6 +225,19 @@ public final class MayorController implements Listener {
         joined(event.getPlayer(), true);
     }
 
+    // the account-age and seen-before-open rules the cast itself checks, judged from the player's first join
+    private boolean oldEnough(Player player, Snapshot snap) {
+        long first = player.getFirstPlayed();
+        if (first <= 0 || snap.election() == null) {
+            return false;
+        }
+        Settings s = settings();
+        if (!s.minAccountAge.isZero() && first + s.minAccountAge.toMillis() > snap.now()) {
+            return false;
+        }
+        return !s.seenBeforeOpen || first < snap.election().opensAt();
+    }
+
     private void joined(Player player, boolean remind) {
         UUID id = player.getUniqueId();
         service.seen(id, player.getFirstPlayed());
@@ -245,7 +253,8 @@ public final class MayorController implements Listener {
                 myBallots.remove(id);
                 if (remind && settings().joinReminder && player.isOnline() && snapshot.electionOpen()
                         && player.hasPermission("royalmayors.ballot")
-                        && eligibility.check(player, settings()) == null) {
+                        && eligibility.check(player, settings()) == null
+                        && oldEnough(player, snapshot)) {
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
                         if (player.isOnline()) {
                             lang().send(player, "join-reminder");

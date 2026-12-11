@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.logging.Logger;
 
 /**
- * lang.yml. A key missing from the server's copy falls back to the bundled default, so an old lang.yml
+ * messages.yml. A key missing from the server's copy falls back to the bundled default, so an old file
  * keeps working after an update. Colours ({@code &a}, {@code &#rrggbb}) and placeholders go through eco.
  */
 public final class Messages {
@@ -29,20 +29,20 @@ public final class Messages {
 
     public static Messages load(Plugin plugin, Logger logger) {
         YamlConfiguration defaults = new YamlConfiguration();
-        try (var in = plugin.getResource("lang.yml")) {
+        try (var in = plugin.getResource("messages.yml")) {
             if (in != null) {
                 defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
             }
         } catch (java.io.IOException ignored) {
             // bundled file always exists; a failure here leaves raw keys
         }
-        File file = new File(plugin.getDataFolder(), "lang.yml");
+        File file = new File(plugin.getDataFolder(), "messages.yml");
         YamlConfiguration lang = new YamlConfiguration();
         if (file.exists()) {
             try {
                 lang.load(file);
             } catch (Exception e) {
-                logger.severe("lang.yml has an error, using the bundled messages: " + e.getMessage());
+                logger.severe("messages.yml has an error, using the bundled messages: " + e.getMessage());
                 lang = defaults;
             }
         }

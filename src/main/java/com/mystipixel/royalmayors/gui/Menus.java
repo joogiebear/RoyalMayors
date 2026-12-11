@@ -42,7 +42,7 @@ import java.util.function.Consumer;
 
 /**
  * The /mayor menus: overview, election, active perks and history. Layout (slots, rows, materials) comes
- * from gui.yml; every text comes from lang.yml under {@code menu.}.
+ * from gui.yml; every text comes from messages.yml under {@code menu.}.
  */
 public final class Menus implements Listener {
 

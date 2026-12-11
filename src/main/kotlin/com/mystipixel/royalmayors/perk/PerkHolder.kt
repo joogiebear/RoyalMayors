@@ -42,6 +42,12 @@ fun compilePerkHolder(
         return null
     }
     val conditions = section.toConfigList("conditions")
+    // an id libreforge doesn't know is logged and left out by the compile below; catch it here too, since
+    // some versions keep an empty block for it and the counts alone don't show it
+    if (effects.any { Effects.get(it.getString("id")) == null }
+        || conditions.any { Conditions.get(it.getString("id")) == null }) {
+        incomplete()
+    }
     val holder = PerkHolder(
         id,
         Effects.compile(effects, context.with(effectsPath)),

@@ -1,9 +1,3 @@
-# eco reads these three for its own command messages.
-messages:
-  prefix: "&6&lMayors &8» &r"
-  no-permission: "&cYou can't do that."
-  not-player: "&cOnly players can do that."
-
 prefix: "&6&lMayors &8» &r"
 none: "nobody"
 unknown: "soon"

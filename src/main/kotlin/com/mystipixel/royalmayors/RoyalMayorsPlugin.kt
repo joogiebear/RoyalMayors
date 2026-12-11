@@ -20,6 +20,7 @@ import com.mystipixel.royalmayors.perk.MinionHook
 import com.mystipixel.royalmayors.perk.PerkLayer
 import com.mystipixel.royalmayors.storage.Database
 import com.mystipixel.royalmayors.storage.Store
+import com.mystipixel.royalmayors.util.Durations
 import com.mystipixel.royalmayors.util.Messages
 import com.willfp.eco.core.placeholder.PlayerPlaceholder
 import com.willfp.libreforge.loader.LibreforgePlugin
@@ -152,6 +153,8 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
         try {
             yaml.load(file)
             settings = Settings(yaml, logger)
+            logger.info("Election reminders: " + settings!!.reminders.joinToString(", ") { Durations.format(it) }
+                .ifEmpty { "none" })
         } catch (e: Exception) {
             if (settings == null) {
                 logger.severe("config.yml has an error (${e.message}); using the defaults until it is fixed.")
@@ -180,7 +183,7 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
     // Writes the bundled files the first time. Never overwrites a file the server already has. The sample
     // candidates and perks are only written when their folders do not exist yet, so deleting one sticks.
     private fun copyDefaults() {
-        for (path in listOf("config.yml", "lang.yml", "gui.yml")) {
+        for (path in listOf("config.yml", "messages.yml", "gui.yml")) {
             if (!File(dataFolder, path).exists()) {
                 saveResource(path, false)
             }
