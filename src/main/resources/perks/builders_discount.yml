@@ -1,0 +1,19 @@
+name: "&6Builder's Discount"
+icon: BRICKS
+description:
+  - "&7Island upgrades cost 20% less."
+requires-plugins: [RoyalSkyblock]
+minister: true
+effects:
+  - id: royal_modifier
+    args:
+      key: upgrade_cost
+      multiplier: 0.8
+minister-description:
+  - "&7Island upgrades cost 10% less."
+minister-effects:
+  - id: royal_modifier
+    args:
+      key: upgrade_cost
+      multiplier: 0.9
+conditions: []

@@ -1,0 +1,9 @@
+name: "&aBartholomew the Banker"
+skin: ""
+type: regular
+description:
+  - "&7Counts every coin twice."
+perks: [high_interest, thrift, lucky_crates]
+starting-perks: 1
+requires-plugins: []
+weight: 10

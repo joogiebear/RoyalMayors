@@ -1,0 +1,8 @@
+name: "&d&lJolly the Jester"
+skin: ""
+type: special
+description:
+  - "&7Nobody knows what happens next."
+perks: [jesters_luck, wild_card, topsy_turvy]
+all-perks: true
+requires-plugins: []

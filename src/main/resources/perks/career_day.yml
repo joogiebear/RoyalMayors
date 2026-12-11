@@ -1,0 +1,17 @@
+name: "&dCareer Day"
+icon: WRITABLE_BOOK
+description:
+  - "&7+50% job XP."
+requires-plugins: [EcoJobs]
+minister: true
+effects:
+  - id: job_xp_multiplier
+    args:
+      multiplier: 1.5
+minister-description:
+  - "&7+20% job XP."
+minister-effects:
+  - id: job_xp_multiplier
+    args:
+      multiplier: 1.2
+conditions: []

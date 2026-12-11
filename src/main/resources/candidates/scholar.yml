@@ -1,0 +1,9 @@
+name: "&dSilas the Scholar"
+skin: ""
+type: regular
+description:
+  - "&7Believes everyone can learn more."
+perks: [scholars_insight, pet_training, quick_study, career_day]
+starting-perks: 1
+requires-plugins: []
+weight: 10

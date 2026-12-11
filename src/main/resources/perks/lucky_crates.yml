@@ -1,0 +1,11 @@
+name: "&aLucky Crates"
+icon: CHEST
+description:
+  - "&7Rare crate rewards are a little likelier."
+requires-plugins: [EcoCrates]
+minister: false
+effects:
+  - id: reward_weight_multiplier
+    args:
+      multiplier: 1.15
+conditions: []

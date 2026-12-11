@@ -1,0 +1,21 @@
+name: "&6Tycoon's Deal"
+icon: DIAMOND
+description:
+  - "&7Auction fees and Bazaar spread halved,"
+  - "&7bank interest x1.5."
+requires-plugins: []
+minister: false
+effects:
+  - id: royal_modifier
+    args:
+      key: auction_fee
+      multiplier: 0.5
+  - id: royal_modifier
+    args:
+      key: bazaar_spread
+      multiplier: 0.5
+  - id: royal_modifier
+    args:
+      key: bank_interest
+      multiplier: 1.5
+conditions: []

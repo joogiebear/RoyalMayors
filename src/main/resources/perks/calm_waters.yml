@@ -1,0 +1,17 @@
+name: "&3Calm Waters"
+icon: COD
+description:
+  - "&7Reel in 50% faster."
+requires-plugins: []
+minister: true
+effects:
+  - id: reel_speed_multiplier
+    args:
+      multiplier: 1.5
+minister-description:
+  - "&7Reel in 20% faster."
+minister-effects:
+  - id: reel_speed_multiplier
+    args:
+      multiplier: 1.2
+conditions: []

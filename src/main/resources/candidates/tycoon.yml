@@ -1,0 +1,8 @@
+name: "&6&lTiberius the Tycoon"
+skin: ""
+type: special
+description:
+  - "&7Money talks."
+perks: [tycoons_deal, tycoon_tax]
+all-perks: true
+requires-plugins: []

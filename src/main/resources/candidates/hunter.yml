@@ -1,0 +1,9 @@
+name: "&2Hazel the Hunter"
+skin: ""
+type: regular
+description:
+  - "&7Out in the wilds with her pets."
+perks: [trophy_hunt, tracker, hunters_eye, well_fed]
+starting-perks: 1
+requires-plugins: []
+weight: 10

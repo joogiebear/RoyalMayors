@@ -1,0 +1,13 @@
+name: "&7Ore Rush"
+icon: GOLDEN_PICKAXE
+description:
+  - "&7Haste I at all times."
+requires-plugins: []
+minister: true
+effects:
+  - id: permanent_potion_effect
+    args:
+      effect: haste
+      level: 1
+      icon: false
+conditions: []

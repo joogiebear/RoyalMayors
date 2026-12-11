@@ -1,0 +1,29 @@
+name: "&cSharpened Blades"
+icon: IRON_SWORD
+description:
+  - "&7+10% damage to mobs."
+requires-plugins: []
+minister: true
+effects:
+  - id: damage_multiplier
+    args:
+      multiplier: 1.1
+    triggers:
+      - melee_attack
+      - bow_attack
+    filters:
+      not_entities:
+        - player
+minister-description:
+  - "&7+5% damage to mobs."
+minister-effects:
+  - id: damage_multiplier
+    args:
+      multiplier: 1.05
+    triggers:
+      - melee_attack
+      - bow_attack
+    filters:
+      not_entities:
+        - player
+conditions: []

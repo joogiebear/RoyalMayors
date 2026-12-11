@@ -1,0 +1,21 @@
+name: "&6Woodcraft"
+icon: IRON_AXE
+description:
+  - "&7+30% Woodcutting XP."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.3
+      skills:
+        - woodcutting
+minister-description:
+  - "&7+10% Woodcutting XP."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+      skills:
+        - woodcutting
+conditions: []

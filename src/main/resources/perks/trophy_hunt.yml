@@ -1,0 +1,17 @@
+name: "&2Trophy Hunt"
+icon: LEAD
+description:
+  - "&7+25% pet XP."
+requires-plugins: [EcoPets]
+minister: true
+effects:
+  - id: pet_xp_multiplier
+    args:
+      multiplier: 1.25
+minister-description:
+  - "&7+10% pet XP."
+minister-effects:
+  - id: pet_xp_multiplier
+    args:
+      multiplier: 1.1
+conditions: []

@@ -1,0 +1,19 @@
+name: "&2Pest Control"
+icon: SPIDER_EYE
+description:
+  - "&7Half as many pests in gardens."
+requires-plugins: [RoyalGarden]
+minister: true
+effects:
+  - id: royal_modifier
+    args:
+      key: garden_pest_rate
+      multiplier: 0.5
+minister-description:
+  - "&720% fewer pests in gardens."
+minister-effects:
+  - id: royal_modifier
+    args:
+      key: garden_pest_rate
+      multiplier: 0.8
+conditions: []

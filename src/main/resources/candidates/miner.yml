@@ -1,0 +1,9 @@
+name: "&7Magnus the Miner"
+skin: ""
+type: regular
+description:
+  - "&7Never far from a pickaxe."
+perks: [prospect, ore_rush, mining_lessons, deep_veins]
+starting-perks: 1
+requires-plugins: []
+weight: 10

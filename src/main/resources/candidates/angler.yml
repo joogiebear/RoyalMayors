@@ -1,0 +1,9 @@
+name: "&3Arlo the Angler"
+skin: ""
+type: regular
+description:
+  - "&7Happiest by the water."
+perks: [fishing_lessons, calm_waters, sea_legs]
+starting-perks: 1
+requires-plugins: []
+weight: 10

@@ -1,0 +1,168 @@
+prefix: "&6&lMayors &8» &r"
+none: "nobody"
+unknown: "soon"
+results-hidden: "?"
+phase-election: "Election"
+phase-term: "Term"
+date-format: "MMM d, yyyy"
+source:
+  election: "Elected"
+  random: "Drawn (low turnout)"
+  admin: "Appointed"
+
+players-only: "%prefix%&cOnly players can do that."
+no-permission: "%prefix%&cYou can't do that."
+not-ready: "%prefix%&cElections are still starting up, try again in a moment."
+reloaded: "%prefix%&aReloaded."
+
+announce-open: "%prefix%&eElection #%number% is open! &7Choose the next mayor with &f/election&7. Closes in &f%time%&7."
+announce-reminder: "%prefix%&eThe election closes in &f%time%&e. &7Cast your ballot with &f/election&7."
+announce-result: "%prefix%&e%mayor% &ewon election #%number% with &f%ballots% &eballots cast."
+announce-extended: "%prefix%&7Too few ballots in election #%number%; the mayor stays on."
+announce-skipped: "%prefix%&7Election #%number% did not run; the mayor stays on."
+announce-new-mayor: "%prefix%&e%mayor% &eis now mayor. &7Minister: %minister%&7. See &f/mayor perks&7."
+announce-reroll: "%prefix%&eThe candidates were redrawn. Please choose again with &f/election&7."
+join-reminder: "%prefix%&7An election is open and you haven't chosen yet. &f/election"
+
+election-closed: "%prefix%&cThere is no election open right now."
+election-paused: "%prefix%&cThe election is paused by staff. Try again later."
+ballot-cast: "%prefix%&aYou chose %candidate%&a."
+ballot-changed: "%prefix%&aYou changed your choice to %candidate%&a."
+ballot-same: "%prefix%&7You already chose %candidate%&7."
+ballot-locked: "%prefix%&cBallots can't be changed in this election."
+ballot-unknown: "%prefix%&cThat candidate isn't on the ballot."
+ballot-voided: "%prefix%&cYour ballot in this election was voided by staff."
+ballot-error: "%prefix%&cYour ballot could not be saved. Try again shortly."
+not-eligible-playtime: "%prefix%&cPlay for another &f%detail% &cbefore you can cast a ballot."
+not-eligible-new: "%prefix%&cYour account is too new for this election. Accounts need to be &f%age% &cold."
+not-eligible-late: "%prefix%&cThis election opened before you first joined. You can cast a ballot in the next one."
+not-eligible-young: "%prefix%&cYour account is too new to cast a ballot yet."
+not-eligible-flagged: "%prefix%&cYour account can't cast a ballot right now. Ask staff if you think this is a mistake."
+not-eligible-requirement: "%prefix%&cYou don't meet a requirement to cast a ballot yet."
+not-eligible-address: "%prefix%&cToo many accounts have already cast a ballot from your connection."
+
+admin-help: |-
+  %prefix%&e/mayoradmin status &7- current term and election
+  &e/mayoradmin start [length] &7- open the next election now
+  &e/mayoradmin end &7- close the open election now (it is counted)
+  &e/mayoradmin skip &7- cancel the open election, the mayor stays
+  &e/mayoradmin reroll &7- redraw the candidates (voids ballots)
+  &e/mayoradmin pause|resume &7- stop or restart the calendar
+  &e/mayoradmin setmayor <candidate> [minister] &7- appoint now
+  &e/mayoradmin void <player> &7- void one ballot (that account can't cast again this election)
+  &e/mayoradmin audit [hash] &7- accounts sharing an address
+  &e/mayoradmin log &7- recent admin and election actions
+  &e/mayoradmin modifiers [player] &7- fee and rate modifiers in effect
+  &e/mayoradmin reload
+admin-error: "%prefix%&cThat failed: %error%"
+admin-bad-length: "%prefix%&c'%value%' is not a length like 30m, 2h or 3d."
+admin-unknown-player: "%prefix%&cNo player called %player%."
+admin-start-ok: "%prefix%&aElection opened."
+admin-start-already-open: "%prefix%&cAn election is already open."
+admin-start-not-enough: "%prefix%&cNot enough candidates can run; nothing opened."
+admin-end-ok: "%prefix%&aThe election is closed and will be counted in a moment."
+admin-end-no-election: "%prefix%&cThere is no open election."
+admin-skip-ok: "%prefix%&aThe election was cancelled. The mayor stays on."
+admin-skip-no-election: "%prefix%&cThere is no open election."
+admin-reroll-ok: "%prefix%&aCandidates redrawn. %voided% ballots were voided."
+admin-reroll-no-election: "%prefix%&cThere is no open election."
+admin-reroll-not-enough: "%prefix%&cNot enough candidates to redraw."
+admin-paused: "%prefix%&aThe election calendar is paused."
+admin-resumed: "%prefix%&aThe election calendar is running again."
+admin-setmayor-ok: "%prefix%&aMayor appointed."
+admin-setmayor-unknown: "%prefix%&cUnknown candidate (a special can't be minister or have one)."
+admin-void-ok: "%prefix%&aBallot voided. That account can't cast again in this election."
+admin-void-no-election: "%prefix%&cThere is no open election."
+admin-void-no-ballot: "%prefix%&cThat player has no ballot in this election."
+admin-status-term: "%prefix%&eMayor: &f%mayor% &7| Minister: &f%minister% &7| %source%\n&7Perks: &f%perks%"
+admin-status-election: "&eElection #%number% &7(%status%), closes in &f%time%&7, &f%ballots% &7ballots"
+admin-status-next: "&7Next election opens in &f%time%"
+admin-status-paused: "&cThe calendar is paused."
+admin-audit-header: "%prefix%&eAddresses with more than one ballot:"
+admin-audit-none: "%prefix%&7Nothing to show."
+admin-modifiers-server: "%prefix%&eServer-wide: &f%values%"
+admin-modifiers-player: "&e%player%: &f%values%"
+
+menu:
+  close: "&cClose"
+  back: "&7Back"
+  perk-name: "&f• %perk%"
+  perk-name-minister: "&f• %perk% &8(minister)"
+  perk-line: "   %line%"
+  main:
+    title: "&8Mayor"
+    mayor-name: "&6Mayor %mayor%"
+    mayor-lore:
+      - "&7In office for about &f%term%&7."
+      - ""
+      - "&ePerks"
+    minister-name: "&eMinister %minister%"
+    minister-lore:
+      - "&ePerk"
+    no-mayor: "&7No mayor yet"
+    no-mayor-lore:
+      - "&7The first election decides one."
+    no-minister: "&7No minister this term"
+    election-open: "&aElection #%number% is open"
+    election-open-lore:
+      - "&7Closes in &f%time%&7."
+      - "&7Your choice: &f%choice%"
+      - ""
+      - "&eClick to see the candidates"
+    no-choice: "none yet"
+    election-closed: "&7No election right now"
+    election-paused: "&cElections are paused"
+    election-closed-lore:
+      - "&7The next one opens in &f%time%&7."
+    perks: "&bActive perks"
+    perks-lore:
+      - "&7Everything the mayor and minister give you."
+    history: "&ePast mayors"
+    history-lore:
+      - "&7Who held office before."
+  election:
+    title: "&8Election #%number%"
+    name: "&e%candidate%"
+    name-chosen: "&a%candidate% &7(your choice)"
+    perks-header:
+      - ""
+      - "&ePerks if elected"
+    special-header:
+      - ""
+      - "&dSpecial candidate &7- all perks, no minister"
+    minister-header:
+      - ""
+      - "&eAs minister"
+    share:
+      - ""
+      - "&7Share of ballots: &f%share%"
+    click:
+      - "&eClick to choose"
+    chosen:
+      - "&aYou chose this candidate"
+    info: "&eHow it works"
+    info-lore:
+      - "&7The most ballots wins and becomes mayor."
+      - "&7Second place becomes minister."
+      - "&7You can change your choice until it closes."
+      - ""
+      - "&7Closes in &f%time%&7, &f%ballots% &7ballots so far."
+  perks:
+    title: "&8Active perks"
+    name: "&b%perk%"
+    from-mayor:
+      - ""
+      - "&7From the mayor"
+    from-minister:
+      - ""
+      - "&7From the minister"
+    none: "&7No perks are active"
+  history:
+    title: "&8Past mayors"
+    name: "&6%mayor%"
+    lore:
+      - "&7From &f%date%"
+      - "&7Minister: &f%minister%"
+      - "&7%source%"
+      - ""
+    perk: "&f• %perk%"

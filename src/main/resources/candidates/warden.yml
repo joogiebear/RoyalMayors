@@ -1,0 +1,9 @@
+name: "&cWren the Warden"
+skin: ""
+type: regular
+description:
+  - "&7Keeps the monsters at bay."
+perks: [bounty, sharpened_blades, guard_duty, combat_drills]
+starting-perks: 1
+requires-plugins: []
+weight: 10

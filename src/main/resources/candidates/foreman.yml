@@ -1,0 +1,9 @@
+name: "&6Fiona the Foreman"
+skin: ""
+type: regular
+description:
+  - "&7Runs the island works."
+perks: [overtime, builders_discount, tireless, woodcraft]
+starting-perks: 1
+requires-plugins: []
+weight: 10

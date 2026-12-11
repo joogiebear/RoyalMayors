@@ -1,0 +1,17 @@
+name: "&7Deep Veins"
+icon: DEEPSLATE
+description:
+  - "&7Mine 10% faster."
+requires-plugins: []
+minister: true
+effects:
+  - id: mining_efficiency
+    args:
+      amount: 2
+minister-description:
+  - "&7Mine a little faster."
+minister-effects:
+  - id: mining_efficiency
+    args:
+      amount: 1
+conditions: []

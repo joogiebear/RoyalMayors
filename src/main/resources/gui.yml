@@ -1,0 +1,32 @@
+main:
+  rows: 4
+  filler: GRAY_STAINED_GLASS_PANE
+  mayor-slot: 11
+  election-slot: 13
+  minister-slot: 15
+  perks-slot: 30
+  close-slot: 31
+  history-slot: 32
+  election-material: WRITABLE_BOOK
+  closed-material: BOOK
+  empty-material: SKELETON_SKULL
+
+election:
+  rows: 4
+  filler: GRAY_STAINED_GLASS_PANE
+  info-slot: 4
+  candidate-slots: [11, 12, 13, 14, 15]
+  back-slot: 31
+
+perks:
+  rows: 4
+  filler: GRAY_STAINED_GLASS_PANE
+  slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
+  empty-slot: 13
+  back-slot: 31
+
+history:
+  rows: 6
+  filler: GRAY_STAINED_GLASS_PANE
+  slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34]
+  back-slot: 49

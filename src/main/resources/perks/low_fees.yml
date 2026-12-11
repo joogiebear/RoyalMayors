@@ -1,0 +1,19 @@
+name: "&6Low Fees"
+icon: GOLD_NUGGET
+description:
+  - "&7Auction listing fees halved."
+requires-plugins: [RoyalAuctions]
+minister: true
+effects:
+  - id: royal_modifier
+    args:
+      key: auction_fee
+      multiplier: 0.5
+minister-description:
+  - "&7Auction listing fees cut by 25%."
+minister-effects:
+  - id: royal_modifier
+    args:
+      key: auction_fee
+      multiplier: 0.75
+conditions: []

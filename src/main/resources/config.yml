@@ -1,0 +1,87 @@
+# RoyalMayors
+# Players elect a mayor; the mayor's perks apply to everyone until the next election is counted.
+# The runner-up becomes minister and adds one perk. Times use the zone below.
+
+calendar:
+  time-zone: "America/Chicago"
+  # Elections close on this grid: the anchor, then every cycle-length after it.
+  anchor: "2027-01-01T18:00"
+  # One term. A faster setup: cycle-length 5d with election-length 3d12h.
+  cycle-length: 14d
+  # Voting is open for the last part of each cycle.
+  election-length: 7d
+  # With no mayor yet, the first election opens straight away and runs at least this long.
+  first-election-minimum: 2d
+  # "election" opens the first election by itself; "appoint" waits for /mayoradmin setmayor.
+  first-term: election
+
+ballot:
+  candidates: 5
+  # With fewer candidates than this, no election runs and the sitting mayor stays on.
+  min-candidates: 3
+  # Before each election, every candidate not in office may gain a perk (always, after a dry spell).
+  perk-growth-chance: 0.5
+  allow-change: true
+  # percent, counts or hidden
+  show-results: percent
+  # Below this many ballots the results stay hidden, so single ballots can't be worked out.
+  hide-results-below: 5
+  # Fewer ballots than this: "extend" keeps the sitting mayor, "random" picks a candidate at random.
+  min-ballots: 3
+  low-turnout: extend
+  # Ballots of older elections are deleted.
+  keep-ballots-for: 6
+  specials:
+    # A special candidate takes one ballot slot every Nth election (0 turns them off).
+    every: 4
+    rotation:
+      - jester
+      - tycoon
+
+eligibility:
+  min-playtime: 2h
+  # Time since the network first saw the account.
+  min-account-age: 1d
+  # Accounts first seen after an election opened wait for the next one.
+  seen-before-election-opened: true
+  econguard:
+    refuse-young: true
+    refuse-flagged: false
+  # Extra rules, checked with the player's placeholders. Example:
+  #   - "%ecoskills_total_level% >= 25"
+  requirements: []
+
+address-check:
+  # auto: on, but off by itself behind a proxy without IP forwarding, or when one address is shared by at least
+  # auto-off-when-shared-by players who are also most of the server (Geyser, a shared gateway).
+  # on / off: always.
+  mode: auto
+  max-ballots-per-address: 2
+  auto-off-when-shared-by: 8
+  # Secret used to hash addresses. Copy the same file to every server of a network.
+  key-file: address-key.txt
+
+announcements:
+  election-opens: true
+  election-closes: true
+  reminders:
+    - 1d
+    - 1h
+    - 10m
+  remind-on-join: true
+
+storage:
+  # sqlite, or mysql for several servers sharing one election.
+  type: sqlite
+  sqlite-file: mayors.db
+  table-prefix: rm
+  # Leave empty to generate one. Every server of a network needs its own.
+  server-id: ""
+  mysql:
+    host: localhost
+    port: 3306
+    database: royalmayors
+    username: root
+    password: ""
+    properties: "useSSL=false"
+    pool-size: 4

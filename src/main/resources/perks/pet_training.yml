@@ -1,0 +1,17 @@
+name: "&dPet Training"
+icon: BONE
+description:
+  - "&7+50% pet XP."
+requires-plugins: [EcoPets]
+minister: true
+effects:
+  - id: pet_xp_multiplier
+    args:
+      multiplier: 1.5
+minister-description:
+  - "&7+20% pet XP."
+minister-effects:
+  - id: pet_xp_multiplier
+    args:
+      multiplier: 1.2
+conditions: []

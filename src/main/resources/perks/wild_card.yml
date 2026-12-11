@@ -1,0 +1,11 @@
+name: "&dWild Card"
+icon: FIREWORK_ROCKET
+description:
+  - "&7Double experience orbs."
+requires-plugins: []
+minister: false
+effects:
+  - id: xp_multiplier
+    args:
+      multiplier: 2
+conditions: []

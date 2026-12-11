@@ -1,0 +1,9 @@
+name: "&6Marisol the Merchant"
+skin: ""
+type: regular
+description:
+  - "&7Keeps the markets moving."
+perks: [market_day, low_fees, trade_winds]
+starting-perks: 1
+requires-plugins: []
+weight: 10

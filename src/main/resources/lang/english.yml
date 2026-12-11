@@ -1,0 +1,5 @@
+# eco's own messages for this plugin. RoyalMayors' messages are in messages.yml.
+messages:
+  prefix: "&6&lMayors &8» &r"
+  no-permission: "&cYou can't do that."
+  not-player: "&cOnly players can do that."
