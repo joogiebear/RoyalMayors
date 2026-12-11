@@ -13,6 +13,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
@@ -22,6 +23,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BiConsumer;
 
 /** /mayor, /election and /mayoradmin. */
 public final class Commands implements TabExecutor {
@@ -110,7 +115,7 @@ public final class Commands implements TabExecutor {
             case "skip" -> reply(sender, controller().service().skip(actor), "admin-skip-");
             case "pause" -> reply(sender, controller().service().pause(actor, true), "admin-");
             case "resume" -> reply(sender, controller().service().pause(actor, false), "admin-");
-            case "reroll" -> controller().service().reroll(actor).whenComplete((result, error) -> sync(() -> {
+            case "reroll" -> after(sender, controller().service().reroll(actor), (result, error) -> {
                 if (error != null) {
                     lang().send(sender, "admin-error", "error", String.valueOf(error.getMessage()));
                 } else if (result.equals("no-election") || result.equals("not-enough")) {
@@ -124,7 +129,7 @@ public final class Commands implements TabExecutor {
                     }
                     controller().pollSoon();
                 }
-            }));
+            });
             case "setmayor" -> {
                 if (args.length < 2) {
                     lang().send(sender, "admin-help");
@@ -147,13 +152,13 @@ public final class Commands implements TabExecutor {
                 reply(sender, controller().service().voidBallot(actor, target), "admin-void-");
             }
             case "audit" -> audit(sender, args);
-            case "log" -> controller().service().auditLines(15).whenComplete((lines, error) -> sync(() -> {
+            case "log" -> after(sender, controller().service().auditLines(15), (lines, error) -> {
                 if (lines != null) {
                     for (String line : lines) {
                         sender.sendMessage(line);
                     }
                 }
-            }));
+            });
             case "modifiers" -> modifiers(sender, args);
             default -> lang().send(sender, "admin-help");
         }
@@ -198,7 +203,7 @@ public final class Commands implements TabExecutor {
         }
         long id = snap.election().id();
         if (args.length > 1) {
-            controller().service().ballotsOnAddress(id, args[1]).whenComplete((rows, error) -> sync(() -> {
+            after(sender, controller().service().ballotsOnAddress(id, args[1]), (rows, error) -> {
                 if (rows == null || rows.isEmpty()) {
                     lang().send(sender, "admin-audit-none");
                     return;
@@ -207,10 +212,10 @@ public final class Commands implements TabExecutor {
                     OfflinePlayer p = Bukkit.getOfflinePlayer(UUID.fromString(row[0]));
                     sender.sendMessage(Messages.color("  &f" + (p.getName() == null ? row[0] : p.getName()) + " &7-> &f" + row[1]));
                 }
-            }));
+            });
             return;
         }
-        controller().service().addressGroups(id).whenComplete((rows, error) -> sync(() -> {
+        after(sender, controller().service().addressGroups(id), (rows, error) -> {
             if (rows == null || rows.isEmpty()) {
                 lang().send(sender, "admin-audit-none");
                 return;
@@ -219,7 +224,7 @@ public final class Commands implements TabExecutor {
             for (String[] row : rows) {
                 sender.sendMessage(Messages.color("  &f" + row[0].substring(0, 12) + " &7" + row[1] + " ballots"));
             }
-        }));
+        });
     }
 
     private void modifiers(CommandSender sender, String[] args) {
@@ -236,7 +241,7 @@ public final class Commands implements TabExecutor {
     }
 
     private void reply(CommandSender sender, CompletableFuture<String> future, String prefix) {
-        future.whenComplete((result, error) -> sync(() -> {
+        after(sender, future, (result, error) -> {
             if (error != null) {
                 plugin.getLogger().warning("Admin command failed: " + error);
                 lang().send(sender, "admin-error", "error", String.valueOf(error.getMessage()));
@@ -244,7 +249,34 @@ public final class Commands implements TabExecutor {
             }
             lang().send(sender, prefix + result);
             controller().pollSoon();
-        }));
+        });
+    }
+
+    /**
+     * Runs {@code then} on the main thread once {@code future} is done. RCON reads the reply only while the
+     * command runs, so for an RCON sender the database answer is awaited (a few seconds at most) instead.
+     */
+    private <T> void after(CommandSender sender, CompletableFuture<T> future, BiConsumer<T, Throwable> then) {
+        if (sender instanceof RemoteConsoleCommandSender) {
+            T value = null;
+            Throwable error = null;
+            try {
+                value = future.get(5, TimeUnit.SECONDS);
+            } catch (ExecutionException e) {
+                error = e.getCause();
+            } catch (TimeoutException | InterruptedException e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                // still running: answer later in the log, and tell the RCON client now
+                future.whenComplete((r, err) -> sync(() -> then.accept(r, err)));
+                sender.sendMessage("Still working; the result will be in the server log.");
+                return;
+            }
+            then.accept(value, error);
+            return;
+        }
+        future.whenComplete((r, err) -> sync(() -> then.accept(r, err)));
     }
 
     private void sync(Runnable task) {

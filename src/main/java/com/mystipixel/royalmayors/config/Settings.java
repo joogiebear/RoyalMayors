@@ -104,7 +104,10 @@ public final class Settings {
         this.requirements = el.getStringList("requirements");
 
         ConfigurationSection ip = section(c, "address-check");
-        this.ipCheck = parseEnum(IpCheck.class, ip.getString("mode", "auto"), IpCheck.AUTO, log, "address-check.mode");
+        // YAML reads an unquoted on/off as true/false
+        String mode = ip.getString("mode", "auto");
+        mode = "true".equalsIgnoreCase(mode) ? "on" : "false".equalsIgnoreCase(mode) ? "off" : mode;
+        this.ipCheck = parseEnum(IpCheck.class, mode, IpCheck.AUTO, log, "address-check.mode");
         this.maxPerAddress = Math.max(1, ip.getInt("max-ballots-per-address", 2));
         this.sharedAddressThreshold = Math.max(2, ip.getInt("auto-off-when-shared-by", 8));
         this.keyFile = ip.getString("key-file", "address-key.txt");

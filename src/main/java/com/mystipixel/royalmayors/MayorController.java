@@ -142,6 +142,7 @@ public final class MayorController implements Listener {
 
         TermRow term = next.term();
         long termId = term == null ? -1 : term.id();
+        Runnable announceMayor = null;
         if (termId != lastTermId) {
             lastTermId = termId;
             Office office = term == null ? Office.EMPTY
@@ -152,7 +153,8 @@ public final class MayorController implements Listener {
                 Bukkit.getPluginManager().callEvent(new MayorChangeEvent(office.mayor(), office.minister(),
                         new ArrayList<>(office.allPerks()), office.source()));
                 if (term != null) {
-                    broadcast("announce-new-mayor", "mayor", name(term.mayor()), "minister",
+                    // sent after the election result below, so the lines read in order
+                    announceMayor = () -> broadcast("announce-new-mayor", "mayor", name(term.mayor()), "minister",
                             term.minister() == null ? lang().raw("none") : name(term.minister()));
                 }
             }
@@ -191,14 +193,24 @@ public final class MayorController implements Listener {
             }
         }
 
-        // reminders before the close, each once per election
+        if (announceMayor != null) {
+            announceMayor.run();
+        }
+
+        // reminders before the close, each once per election; one line even when several are due at once,
+        // and none that is as long as the election itself (the opening announcement already says it)
         if (next.electionOpen()) {
             long left = election.closesAt() - next.now();
+            long length = election.closesAt() - election.opensAt();
+            boolean due = false;
             for (Duration reminder : settings().reminders) {
                 String key = election.id() + ":" + reminder.toSeconds();
-                if (left <= reminder.toMillis() && remindersSent.add(key) && !firstApply) {
-                    broadcast("announce-reminder", "time", Durations.format(Duration.ofMillis(left)));
+                if (left <= reminder.toMillis() && remindersSent.add(key) && reminder.toMillis() < length) {
+                    due = true;
                 }
+            }
+            if (due && !firstApply) {
+                broadcast("announce-reminder", "time", Durations.format(Duration.ofMillis(left)));
             }
         }
         firstApply = false;
@@ -231,7 +243,9 @@ public final class MayorController implements Listener {
                 myBallots.put(id, choice);
             } else {
                 myBallots.remove(id);
-                if (remind && settings().joinReminder && player.isOnline() && snapshot.electionOpen()) {
+                if (remind && settings().joinReminder && player.isOnline() && snapshot.electionOpen()
+                        && player.hasPermission("royalmayors.ballot")
+                        && eligibility.check(player, settings()) == null) {
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
                         if (player.isOnline()) {
                             lang().send(player, "join-reminder");
@@ -286,7 +300,7 @@ public final class MayorController implements Listener {
         Snapshot snap = snapshot;
         if (!snap.electionOpen() || snap.paused()) {
             casting.remove(id);
-            lang().send(player, "election-closed");
+            lang().send(player, snap.paused() && snap.electionOpen() ? "election-paused" : "election-closed");
             done.accept(CastResult.CLOSED);
             return;
         }
@@ -349,10 +363,13 @@ public final class MayorController implements Listener {
             case CHANGED -> "ballot-changed";
             case SAME -> "ballot-same";
             case CLOSED -> "election-closed";
+            case PAUSED -> "election-paused";
             case NOT_CANDIDATE -> "ballot-unknown";
             case LOCKED -> "ballot-locked";
             case TOO_NEW -> "not-eligible-new";
+            case LATE -> "not-eligible-late";
             case ADDRESS_LIMIT -> "not-eligible-address";
+            case VOIDED -> "ballot-voided";
             case ERROR -> "ballot-error";
         };
         lang().send(player, key, "candidate", name(candidateId),

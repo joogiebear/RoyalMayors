@@ -54,7 +54,10 @@ object PerkLayer {
         }
     }
 
-    /** Recompiles every perk file. A perk that fails keeps its previous compiled version. */
+    /**
+     * Recompiles every perk file. A perk that fails, or loses an effect or condition libreforge could not
+     * read, keeps its previous compiled version; with no previous version it runs with what did load.
+     */
     @JvmStatic
     fun compile(plugin: EcoPlugin, content: Content) {
         val out = mutableMapOf<String, Compiled>()
@@ -62,14 +65,22 @@ object PerkLayer {
             try {
                 val section = perk.section()
                 val base = "perk $id"
-                out[id] = Compiled(
+                var incomplete = false
+                val mark = { incomplete = true }
+                val fresh = Compiled(
                     compilePerkHolder(plugin, NamespacedKey(plugin, "perk_$id"), section, "effects",
-                        ViolationContext(plugin, base)),
+                        ViolationContext(plugin, base), incomplete = mark),
                     compilePerkHolder(plugin, NamespacedKey(plugin, "minister_$id"), section, "minister-effects",
-                        ViolationContext(plugin, "$base minister")),
+                        ViolationContext(plugin, "$base minister"), incomplete = mark),
                     compilePerkHolder(plugin, NamespacedKey(plugin, "minion_$id"), section, "minion-effects",
-                        ViolationContext(plugin, "$base minions"), refusedOnMinions)
+                        ViolationContext(plugin, "$base minions"), refusedOnMinions, mark)
                 )
+                val previous = compiled[id]
+                out[id] = if (incomplete && previous != null) previous else fresh
+                if (incomplete) {
+                    plugin.logger.severe("Perk $id has an effect or condition that did not load (see above); " +
+                            if (previous != null) "keeping the last good version." else "it runs without it.")
+                }
             } catch (e: Exception) {
                 val previous = compiled[id]
                 if (previous != null) {

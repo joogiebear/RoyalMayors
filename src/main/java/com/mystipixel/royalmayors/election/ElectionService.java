@@ -36,7 +36,10 @@ import java.util.logging.Logger;
  */
 public final class ElectionService {
 
+    /** A ballot voided by a reroll: the player may choose again. */
     public static final String VOID = "~void";
+    /** A ballot voided by staff: that account cannot cast again in this election. */
+    public static final String BARRED = "~barred";
     private static final String LEASE = "election";
     private static final Duration LEASE_TTL = Duration.ofSeconds(30);
 
@@ -175,9 +178,15 @@ public final class ElectionService {
                 close = s.calendar.firstClose(nowI);
                 open = term == null ? nowI : s.calendar.openFor(close);
             } else {
-                close = s.calendar.upcomingClose(Instant.ofEpochMilli(latest.closesAt()), nowI);
-                // nobody holds office yet (the first election was short of ballots): open again straight away
-                open = term == null ? nowI : s.calendar.openFor(close);
+                if (term == null) {
+                    // nobody holds office yet (the first election was short of ballots or skipped): open again
+                    // straight away, timed like the very first election
+                    close = s.calendar.firstClose(nowI);
+                    open = nowI;
+                } else {
+                    close = s.calendar.upcomingClose(Instant.ofEpochMilli(latest.closesAt()), nowI);
+                    open = s.calendar.openFor(close);
+                }
             }
             if (nowI.isBefore(open)) {
                 return null;
@@ -238,9 +247,11 @@ public final class ElectionService {
             store.lockElection(tx, electionId);
             ElectionRow row = store.election(tx, electionId);
             long now = store.now(tx);
-            if (row == null || !row.open() || now < row.opensAt() || now >= row.closesAt()
-                    || "1".equals(store.state(tx, "paused"))) {
+            if (row == null || !row.open() || now < row.opensAt() || now >= row.closesAt()) {
                 return CastResult.CLOSED;
+            }
+            if ("1".equals(store.state(tx, "paused"))) {
+                return CastResult.PAUSED;
             }
             boolean known = false;
             for (DrawnCandidate d : store.candidates(tx, electionId)) {
@@ -255,9 +266,12 @@ public final class ElectionService {
                 return CastResult.TOO_NEW;
             }
             if (s.seenBeforeOpen && (firstSeen == null || firstSeen >= row.opensAt())) {
-                return CastResult.TOO_NEW;
+                return CastResult.LATE;
             }
             String existing = store.ballotOf(tx, electionId, voter.player());
+            if (BARRED.equals(existing)) {
+                return CastResult.VOIDED;
+            }
             if (candidateId.equals(existing)) {
                 return CastResult.SAME;
             }
@@ -283,7 +297,7 @@ public final class ElectionService {
     public CompletableFuture<String> ballotOf(long electionId, UUID player) {
         return db.submit("ballot", () -> store.database().tx().inTransaction(tx -> {
             String id = store.ballotOf(tx, electionId, player);
-            return VOID.equals(id) ? null : id;
+            return id == null || id.startsWith("~") ? null : id;
         }));
     }
 
@@ -405,15 +419,14 @@ public final class ElectionService {
 
     private int voidAll(com.mystipixel.royalcommon.storage.Tx tx, long electionId) throws SQLException {
         try (var ps = tx.connection().prepareStatement("UPDATE " + store.database().t("ballots")
-                + " SET candidate_id = ? WHERE election_id = ? AND candidate_id <> ?")) {
+                + " SET candidate_id = ? WHERE election_id = ? AND candidate_id NOT LIKE '~%'")) {
             ps.setString(1, VOID);
             ps.setLong(2, electionId);
-            ps.setString(3, VOID);
             return ps.executeUpdate();
         }
     }
 
-    /** Voids one player's ballot in the open election. They may cast again; casting rewards do not repeat. */
+    /** Voids one player's ballot in the open election; that account cannot cast again in it. */
     public CompletableFuture<String> voidBallot(String actor, UUID player) {
         return db.submit("void", () -> store.database().tx().inTransaction(tx -> {
             ElectionRow latest = lockOpen(tx);
@@ -421,7 +434,7 @@ public final class ElectionService {
                 return "no-election";
             }
             String existing = store.ballotOf(tx, latest.id(), player);
-            if (existing == null || VOID.equals(existing)) {
+            if (existing == null || BARRED.equals(existing)) {
                 return "no-ballot";
             }
             long now = store.now(tx);

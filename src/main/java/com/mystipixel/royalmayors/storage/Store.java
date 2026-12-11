@@ -256,7 +256,7 @@ public final class Store {
     public int othersOnHash(Tx tx, long electionId, String ipHash, UUID player) throws SQLException {
         try (PreparedStatement ps = tx.connection().prepareStatement(
                 "SELECT COUNT(*) FROM " + t("ballots") + " WHERE election_id = ? AND ip_hash = ? AND player_uuid <> ? "
-                        + "AND candidate_id <> '" + com.mystipixel.royalmayors.election.ElectionService.VOID + "'")) {
+                        + "AND candidate_id NOT LIKE '~%'")) {
             ps.setLong(1, electionId);
             ps.setString(2, ipHash);
             ps.setString(3, player.toString());
@@ -297,11 +297,11 @@ public final class Store {
         }
     }
 
-    /** Marks one ballot void; the address hash stays for the audit but no longer counts toward the cap. */
+    /** Bars one ballot; the address hash stays for the audit but no longer counts toward the cap. */
     public void voidBallot(Tx tx, long electionId, UUID player) throws SQLException {
         try (PreparedStatement ps = tx.connection().prepareStatement(
                 "UPDATE " + t("ballots") + " SET candidate_id = ? WHERE election_id = ? AND player_uuid = ?")) {
-            ps.setString(1, com.mystipixel.royalmayors.election.ElectionService.VOID);
+            ps.setString(1, com.mystipixel.royalmayors.election.ElectionService.BARRED);
             ps.setLong(2, electionId);
             ps.setString(3, player.toString());
             ps.executeUpdate();

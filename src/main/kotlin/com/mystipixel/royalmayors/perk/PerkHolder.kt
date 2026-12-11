@@ -26,7 +26,8 @@ fun compilePerkHolder(
     section: ConfigurationSection,
     effectsPath: String,
     context: ViolationContext,
-    refused: Set<String> = emptySet()
+    refused: Set<String> = emptySet(),
+    incomplete: () -> Unit = {}
 ): PerkHolder? {
     val effects = section.toConfigList(effectsPath).filter { cfg ->
         val effectId = cfg.getString("id")
@@ -46,6 +47,10 @@ fun compilePerkHolder(
         Effects.compile(effects, context.with(effectsPath)),
         Conditions.compile(conditions, context.with("conditions"))
     )
+    // libreforge logs a bad effect or condition and leaves it out; the caller decides what that means
+    if (holder.effects.size < effects.size || holder.conditions.size < conditions.size) {
+        incomplete()
+    }
     return if (holder.effects.isEmpty()) null else holder
 }
 

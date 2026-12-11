@@ -1,3 +1,9 @@
+# eco reads these three for its own command messages.
+messages:
+  prefix: "&6&lMayors &8» &r"
+  no-permission: "&cYou can't do that."
+  not-player: "&cOnly players can do that."
+
 prefix: "&6&lMayors &8» &r"
 none: "nobody"
 unknown: "soon"
@@ -25,14 +31,17 @@ announce-reroll: "%prefix%&eThe candidates were redrawn. Please choose again wit
 join-reminder: "%prefix%&7An election is open and you haven't chosen yet. &f/election"
 
 election-closed: "%prefix%&cThere is no election open right now."
+election-paused: "%prefix%&cThe election is paused by staff. Try again later."
 ballot-cast: "%prefix%&aYou chose %candidate%&a."
 ballot-changed: "%prefix%&aYou changed your choice to %candidate%&a."
 ballot-same: "%prefix%&7You already chose %candidate%&7."
 ballot-locked: "%prefix%&cBallots can't be changed in this election."
 ballot-unknown: "%prefix%&cThat candidate isn't on the ballot."
+ballot-voided: "%prefix%&cYour ballot in this election was voided by staff."
 ballot-error: "%prefix%&cYour ballot could not be saved. Try again shortly."
 not-eligible-playtime: "%prefix%&cPlay for another &f%detail% &cbefore you can cast a ballot."
-not-eligible-new: "%prefix%&cYour account is too new for this election. Accounts need &f%age% &cand must be seen before the election opened."
+not-eligible-new: "%prefix%&cYour account is too new for this election. Accounts need to be &f%age% &cold."
+not-eligible-late: "%prefix%&cThis election opened before you first joined. You can cast a ballot in the next one."
 not-eligible-young: "%prefix%&cYour account is too new to cast a ballot yet."
 not-eligible-flagged: "%prefix%&cYour account can't cast a ballot right now. Ask staff if you think this is a mistake."
 not-eligible-requirement: "%prefix%&cYou don't meet a requirement to cast a ballot yet."
@@ -46,7 +55,7 @@ admin-help: |-
   &e/mayoradmin reroll &7- redraw the candidates (voids ballots)
   &e/mayoradmin pause|resume &7- stop or restart the calendar
   &e/mayoradmin setmayor <candidate> [minister] &7- appoint now
-  &e/mayoradmin void <player> &7- void one ballot
+  &e/mayoradmin void <player> &7- void one ballot (that account can't cast again this election)
   &e/mayoradmin audit [hash] &7- accounts sharing an address
   &e/mayoradmin log &7- recent admin and election actions
   &e/mayoradmin modifiers [player] &7- fee and rate modifiers in effect
@@ -68,7 +77,7 @@ admin-paused: "%prefix%&aThe election calendar is paused."
 admin-resumed: "%prefix%&aThe election calendar is running again."
 admin-setmayor-ok: "%prefix%&aMayor appointed."
 admin-setmayor-unknown: "%prefix%&cUnknown candidate (a special can't be minister or have one)."
-admin-void-ok: "%prefix%&aBallot voided."
+admin-void-ok: "%prefix%&aBallot voided. That account can't cast again in this election."
 admin-void-no-election: "%prefix%&cThere is no open election."
 admin-void-no-ballot: "%prefix%&cThat player has no ballot in this election."
 admin-status-term: "%prefix%&eMayor: &f%mayor% &7| Minister: &f%minister% &7| %source%\n&7Perks: &f%perks%"

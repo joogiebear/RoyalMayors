@@ -6,10 +6,13 @@ public enum CastResult {
     CHANGED,
     SAME,
     CLOSED,
+    PAUSED,
     NOT_CANDIDATE,
     LOCKED,
     TOO_NEW,
+    LATE,
     ADDRESS_LIMIT,
+    VOIDED,
     ERROR;
 
     public boolean accepted() {

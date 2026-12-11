@@ -148,10 +148,13 @@ class ElectionServiceTest {
         assertEquals("ok", service.voidBallot("test", a).get());
         assertNull(service.ballotOf(id, a).get());
         assertEquals(0, service.snapshot().totalBallots());
+        // a ballot voided by staff bars that account for this election
+        assertEquals(CastResult.VOIDED, service.cast(id, new ElectionService.Voter(a, null), cand).get());
+        UUID b = UUID.randomUUID();
         service.pause("test", true).get();
-        assertEquals(CastResult.CLOSED, service.cast(id, new ElectionService.Voter(a, null), cand).get());
+        assertEquals(CastResult.PAUSED, service.cast(id, new ElectionService.Voter(b, null), cand).get());
         service.pause("test", false).get();
-        assertEquals(CastResult.CHANGED, service.cast(id, new ElectionService.Voter(a, null), cand).get());
+        assertEquals(CastResult.NEW, service.cast(id, new ElectionService.Voter(b, null), cand).get());
     }
 
     @Test
@@ -237,6 +240,27 @@ class ElectionServiceTest {
         assertEquals("no-election", service.forceEnd("test").get());
         ElectionRow row = store.database().tx().inTransaction(tx -> store.election(tx, snap.election().id()));
         assertEquals(ElectionRow.TALLIED, row.status());
+    }
+
+    @Test
+    void aRerollLetsPlayersChooseAgainButKeepsStaffVoids() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("ballot:\n  size: 3\n  specials:\n    every: 0\neligibility:\n  min-account-age: 0\n"
+                + "  seen-before-election-opened: false\n");
+        settings = new Settings(yaml, Logger.getLogger("test"));
+        Snapshot snap = service.tick();
+        long id = snap.election().id();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        service.cast(id, new ElectionService.Voter(a, null), snap.candidates().get(0).candidateId()).get();
+        service.cast(id, new ElectionService.Voter(b, null), snap.candidates().get(0).candidateId()).get();
+        assertEquals("ok", service.voidBallot("test", b).get());
+        assertEquals("1", service.reroll("test").get());
+        Snapshot after = service.snapshot();
+        assertEquals(0, after.totalBallots());
+        String cand = after.candidates().get(0).candidateId();
+        assertEquals(CastResult.CHANGED, service.cast(id, new ElectionService.Voter(a, null), cand).get());
+        assertEquals(CastResult.VOIDED, service.cast(id, new ElectionService.Voter(b, null), cand).get());
     }
 
     @Test

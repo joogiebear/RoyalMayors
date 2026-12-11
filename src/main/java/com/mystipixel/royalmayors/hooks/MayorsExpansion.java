@@ -38,6 +38,8 @@ public final class MayorsExpansion extends PlaceholderExpansion {
 
     @Override
     public String onRequest(OfflinePlayer player, @NotNull String params) {
-        return placeholders.resolve(player, params);
+        String value = placeholders.resolve(player, params);
+        // names come from configs with & codes; PlaceholderAPI callers expect finished colours
+        return value == null ? null : com.mystipixel.royalmayors.util.Messages.color(value);
     }
 }
