@@ -1,0 +1,21 @@
+name: "&3Fishing Lessons"
+icon: FISHING_ROD
+description:
+  - "&7+30% Fishing XP."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.3
+      skills:
+        - fishing
+minister-description:
+  - "&7+10% Fishing XP."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+      skills:
+        - fishing
+conditions: []

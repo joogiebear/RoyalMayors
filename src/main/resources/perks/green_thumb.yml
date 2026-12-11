@@ -1,0 +1,21 @@
+name: "&aGreen Thumb"
+icon: OAK_SAPLING
+description:
+  - "&7+30% Farming XP."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.3
+      skills:
+        - farming
+minister-description:
+  - "&7+10% Farming XP."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+      skills:
+        - farming
+conditions: []

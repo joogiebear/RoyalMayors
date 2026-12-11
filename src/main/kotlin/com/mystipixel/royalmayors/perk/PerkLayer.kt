@@ -1,0 +1,152 @@
+package com.mystipixel.royalmayors.perk
+
+import com.mystipixel.royalmayors.config.Content
+import com.mystipixel.royalmayors.election.Office
+import com.mystipixel.royalmayors.modifier.ModifierRegistry
+import com.willfp.eco.core.EcoPlugin
+import com.willfp.libreforge.ProvidedHolder
+import com.willfp.libreforge.SimpleProvidedHolder
+import com.willfp.libreforge.ViolationContext
+import com.willfp.libreforge.registerGenericHolderProvider
+import com.willfp.libreforge.registerSpecificHolderProvider
+import com.willfp.libreforge.toDispatcher
+import com.willfp.libreforge.updateHolders
+import org.bukkit.Bukkit
+import org.bukkit.NamespacedKey
+import org.bukkit.entity.Player
+
+/**
+ * Turns the perks of the term in office into libreforge holders.
+ *
+ * - `effects:` go to every online player (each perk's own `conditions:` still gate it per player).
+ * - The minister perk uses its `minister-effects:` when the file has them, else its normal effects.
+ * - `minion-effects:` go to every EcoMinions minion, through a second provider (MinionHook).
+ *
+ * The election core never sees libreforge types: it sets [Office] and calls [refresh].
+ */
+object PerkLayer {
+
+    private class Compiled(val player: PerkHolder?, val minister: PerkHolder?, val minion: PerkHolder?)
+
+    // Effects that would leave something behind when the term ends.
+    private val refusedOnMinions = setOf("minion_capacity")
+
+    @Volatile
+    private var compiled: Map<String, Compiled> = emptyMap()
+
+    @Volatile
+    private var playerHolders: List<ProvidedHolder> = emptyList()
+
+    @Volatile
+    private var minionHolders: List<ProvidedHolder> = emptyList()
+
+    private var registered = false
+
+    @JvmStatic
+    fun register(plugin: EcoPlugin) {
+        if (registered) {
+            return
+        }
+        registered = true
+        registerSpecificHolderProvider<Player> { playerHolders }
+        registerGenericHolderProvider { dispatcher ->
+            if (MinionHook.isMinion(dispatcher.dispatcher)) minionHolders else emptyList()
+        }
+    }
+
+    /** Recompiles every perk file. A perk that fails keeps its previous compiled version. */
+    @JvmStatic
+    fun compile(plugin: EcoPlugin, content: Content) {
+        val out = mutableMapOf<String, Compiled>()
+        for ((id, perk) in content.perks()) {
+            try {
+                val section = perk.section()
+                val base = "perk $id"
+                out[id] = Compiled(
+                    compilePerkHolder(plugin, NamespacedKey(plugin, "perk_$id"), section, "effects",
+                        ViolationContext(plugin, base)),
+                    compilePerkHolder(plugin, NamespacedKey(plugin, "minister_$id"), section, "minister-effects",
+                        ViolationContext(plugin, "$base minister")),
+                    compilePerkHolder(plugin, NamespacedKey(plugin, "minion_$id"), section, "minion-effects",
+                        ViolationContext(plugin, "$base minions"), refusedOnMinions)
+                )
+            } catch (e: Exception) {
+                val previous = compiled[id]
+                if (previous != null) {
+                    out[id] = previous
+                }
+                plugin.logger.severe("Perk $id did not compile (${e.message}); " +
+                        if (previous != null) "keeping the last good version." else "it is skipped.")
+            }
+        }
+        compiled = out
+        rebuild(content)
+    }
+
+    /** Rebuilds the active holder lists from [Office.current] and refreshes everyone. Main thread. */
+    @JvmStatic
+    fun rebuild(content: Content) {
+        val office = Office.current()
+        val players = mutableListOf<ProvidedHolder>()
+        val minions = mutableListOf<ProvidedHolder>()
+        val server = mutableMapOf<String, Double>()
+
+        for (id in office.mayorPerks) {
+            val c = compiled[id] ?: continue
+            c.player?.let { players += SimpleProvidedHolder(it) }
+            c.minion?.let { minions += SimpleProvidedHolder(it) }
+            collectServerModifiers(content, id, "effects", server)
+        }
+        office.effectiveMinisterPerk()?.let { id ->
+            val c = compiled[id]
+            if (c != null) {
+                val holder = c.minister ?: c.player
+                holder?.let { players += SimpleProvidedHolder(it) }
+                c.minion?.let { minions += SimpleProvidedHolder(it) }
+                collectServerModifiers(content, id, if (c.minister != null) "minister-effects" else "effects", server)
+            }
+        }
+        playerHolders = players
+        minionHolders = minions
+        ModifierRegistry.setServer(server)
+        refreshPlayers()
+        MinionHook.refreshAll()
+    }
+
+    // Server-wide value of each royal_modifier key: the plain number from the file, conditions ignored.
+    private fun collectServerModifiers(content: Content, perkId: String, path: String, into: MutableMap<String, Double>) {
+        val section = content.perk(perkId)?.section() ?: return
+        for (raw in section.getMapList(path)) {
+            if (raw["id"]?.toString() != "royal_modifier") {
+                continue
+            }
+            val args = raw["args"] as? Map<*, *> ?: continue
+            val key = args["key"]?.toString() ?: continue
+            val value = args["multiplier"]?.toString()?.toDoubleOrNull() ?: continue
+            into.merge(key, value) { a, b -> a * b }
+        }
+    }
+
+    @JvmStatic
+    fun refreshPlayers() {
+        for (player in Bukkit.getOnlinePlayers()) {
+            player.toDispatcher().updateHolders()
+        }
+    }
+
+    @JvmStatic
+    fun refresh(player: Player) {
+        player.toDispatcher().updateHolders()
+    }
+
+    @JvmStatic
+    fun activePerkIds(): Set<String> = Office.current().allPerks()
+
+    @JvmStatic
+    fun clear() {
+        playerHolders = emptyList()
+        minionHolders = emptyList()
+        ModifierRegistry.setServer(emptyMap())
+        ModifierRegistry.clearPlayers()
+    }
+}

@@ -1,0 +1,21 @@
+name: "&cBounty"
+icon: ROTTEN_FLESH
+description:
+  - "&7+20% mob drops."
+requires-plugins: []
+minister: true
+effects:
+  - id: multiply_drops
+    args:
+      multiplier: 1.2
+    triggers:
+      - entity_item_drop
+minister-description:
+  - "&7+10% mob drops."
+minister-effects:
+  - id: multiply_drops
+    args:
+      multiplier: 1.1
+    triggers:
+      - entity_item_drop
+conditions: []

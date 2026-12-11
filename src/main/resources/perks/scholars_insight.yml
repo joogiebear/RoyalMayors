@@ -1,0 +1,17 @@
+name: "&dScholar's Insight"
+icon: ENCHANTED_BOOK
+description:
+  - "&7+25% XP in every skill."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.25
+minister-description:
+  - "&7+10% XP in every skill."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+conditions: []

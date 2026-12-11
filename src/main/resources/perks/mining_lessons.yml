@@ -1,0 +1,21 @@
+name: "&7Mining Lessons"
+icon: IRON_PICKAXE
+description:
+  - "&7+30% Mining XP."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.3
+      skills:
+        - mining
+minister-description:
+  - "&7+10% Mining XP."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+      skills:
+        - mining
+conditions: []

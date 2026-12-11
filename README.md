@@ -1,0 +1,148 @@
+# RoyalMayors
+
+Seasonal mayor elections for Paper servers running eco. Players choose a mayor; the mayor's perks apply to
+everyone for the whole term. The runner-up becomes minister and adds one perk. Every few elections a special
+candidate joins the ballot with stronger, stranger perks.
+
+Requires eco (libreforge is bundled). Works on its own, and reaches further when these are installed:
+EcoSkills, EcoPets, EcoJobs, EcoCrates, EcoMinions, RoyalAuctions, RoyalBazaar, RoyalBank, RoyalSkyblock,
+RoyalGarden, EconGuard, PlaceholderAPI.
+
+## How an election runs
+
+- One **cycle** is one term (default 14 days). Voting is open for the last part of it (default 7 days),
+  so there is always a mayor in office while the next one is chosen.
+- Times follow `calendar.time-zone`. Elections close on a grid that starts at `calendar.anchor`. Daylight
+  saving never moves the closing hour.
+- Each ballot draws up to 5 candidates by weight. The sitting mayor and minister sit the next one out.
+  A candidate whose `requires-plugins` are missing is never drawn. With fewer than `min-candidates`, no
+  election runs and the mayor stays on.
+- **Perks grow.** Candidates who are not in office may gain a perk from their pool before each election
+  (always, if they gained none last time). A winner starts again from one perk.
+- Most ballots wins. A tie goes to the candidate earlier on the ballot (the order is shuffled at the draw).
+  The runner-up becomes minister with one of their perks, shown on the ballot in advance. If a special
+  comes first or second, there is no minister that term.
+- One ballot per account, changeable until the election closes. Below `min-ballots`, the result is
+  `extend` (the mayor stays) or `random`.
+- If the server was off when an election closed, it is counted on the next start. A voting window that
+  passed entirely while the server was off is skipped; the mayor stays until the next one.
+
+## Ballot integrity
+
+- Minimum playtime and account age (time since the network first saw the account), and optionally
+  "first seen before this election opened".
+- With EconGuard, accounts it calls young (or flagged, if you turn that on) cannot vote.
+- At most `max-ballots-per-address` accounts per connection. Addresses are never stored: a keyed hash
+  (HMAC-SHA-256, key in `address-key.txt`, mixed with the election number) is kept with the ballot and
+  deleted with old ballots. IPv6 is grouped by /64. Behind a proxy without IP forwarding the check turns
+  itself off and says so in the console. Copy the same key file to every server of a network.
+- Extra rules through placeholders: `"%ecoskills_total_level% >= 25"`.
+- Casting and counting lock the same election row and use the database clock, so a ballot can never land
+  after the count, and two servers cannot both pass the address cap.
+
+## Candidates and perks
+
+`candidates/<id>.yml`:
+
+```yaml
+name: "&aFinley the Farmer"
+skin: ""                  # player name or a textures value
+type: regular             # regular | special
+description: ["&7Friend of every field and garden."]
+perks: [harvest_season, green_thumb, garden_visitors, pest_control]
+starting-perks: 1
+requires-plugins: []
+weight: 10
+```
+
+`perks/<id>.yml` uses plain libreforge effects:
+
+```yaml
+name: "&eHarvest Season"
+icon: WHEAT
+description: ["&7+25% crop drops."]
+requires-plugins: []
+minister: true            # false: never drawn as a minister perk
+effects:
+  - id: multiply_drops
+    args: {multiplier: 1.25}
+    triggers: [block_item_drop]
+    filters: {blocks: [wheat, carrots, potatoes]}
+minister-description: ["&7+10% crop drops."]
+minister-effects:         # optional weaker version for the minister
+  - id: multiply_drops
+    args: {multiplier: 1.1}
+    triggers: [block_item_drop]
+    filters: {blocks: [wheat, carrots, potatoes]}
+minion-effects: []        # given to every EcoMinions minion, e.g. minion_speed
+conditions: []
+```
+
+A file with an error keeps its last good version on reload.
+
+### Fees, rates and other plugins
+
+`royal_modifier` sets a named multiplier that other plugins read:
+
+```yaml
+- id: royal_modifier
+  args: {key: auction_fee, multiplier: 0.5}
+```
+
+| Key | Read by | Effect |
+| --- | --- | --- |
+| `auction_fee` | RoyalAuctions | listing fee |
+| `bazaar_spread` | RoyalBazaar | buy/sell spread, never below `trading.min-spread-multiplier` |
+| `bank_interest` | RoyalBank, RoyalSkyblock bank | interest rate (server-wide) |
+| `upgrade_cost` | RoyalSkyblock | island upgrade prices |
+| `garden_visitor_timer` | RoyalGarden | visitor interval |
+| `garden_pest_rate` | RoyalGarden | pest chance |
+
+Each plugin clamps the value to its own safe range and behaves exactly as before when RoyalMayors is not
+installed. Other plugins can read any key by reflection from
+`com.mystipixel.royalmayors.api.RoyalModifiers` (`multiplier(UUID, String)`, `serverMultiplier(String)`).
+
+There is deliberately no shop sell-price perk: a sell bonus would open a Bazaar to shop arbitrage loop.
+
+### libreforge elements
+
+- Effect `royal_modifier` (above).
+- Conditions `mayor_is` (`candidate`, optional `minister: true`), `perk_active` (`perk`), `election_open`.
+- Trigger `cast_ballot`: fires once per player per election. Use it to reward voting.
+
+## Commands
+
+| Command | Permission | |
+| --- | --- | --- |
+| `/mayor [history\|perks\|election]` | `royalmayors.use` | menus |
+| `/election` | `royalmayors.use` | the ballot (casting needs `royalmayors.ballot`) |
+| `/mayoradmin status\|start [length]\|end\|skip\|reroll\|pause\|resume` | `royalmayors.admin` | calendar |
+| `/mayoradmin setmayor <candidate> [minister]` | `royalmayors.admin` | appoint now |
+| `/mayoradmin void <player>`, `log`, `modifiers [player]`, `reload` | `royalmayors.admin` | |
+| `/mayoradmin audit [hash]` | `royalmayors.admin.audit` | accounts sharing an address |
+
+`royalmayors.bypass.eligibility` and `royalmayors.bypass.address` exist for staff test accounts; nobody has
+them by default.
+
+## Placeholders
+
+`%royalmayors_<id>%`: `mayor`, `mayor_id`, `minister`, `minister_id`, `phase`, `time_left`,
+`election_number`, `ballots`, `voted`, `choice`, `perk_count`, `perk_<1-8>`, `candidate_<n>`,
+`candidate_<n>_id`, `candidate_<n>_percent`.
+
+## Events
+
+`ElectionOpenEvent`, `ElectionCloseEvent`, `MayorChangeEvent`, `BallotCastEvent` (cancellable), in
+`com.mystipixel.royalmayors.api.event`.
+
+## Networks
+
+Set `storage.type: mysql` on every server, give each its own `server-id`, and copy `address-key.txt`. One
+server holds a lease and opens and counts elections; the others pick up changes within a few seconds.
+Candidate and perk files should match on every server.
+
+## Building
+
+JDK 25. `./gradlew build` writes the server jar to `bin/`. After an Auxilor update that moves libreforge,
+bump `gradle.properties` to the version in `plugins/libreforge/versions/` and run
+`tools/libreforge-abi-check.sh build/libs/RoyalMayors.jar <libreforge jar> <eco jar>`.

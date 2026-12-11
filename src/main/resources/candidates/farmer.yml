@@ -1,0 +1,9 @@
+name: "&aFinley the Farmer"
+skin: ""
+type: regular
+description:
+  - "&7Friend of every field and garden."
+perks: [harvest_season, green_thumb, garden_visitors, pest_control]
+starting-perks: 1
+requires-plugins: []
+weight: 10

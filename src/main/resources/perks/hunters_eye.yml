@@ -1,0 +1,21 @@
+name: "&2Hunter's Eye"
+icon: SPYGLASS
+description:
+  - "&7Critical hits deal 20% more."
+requires-plugins: []
+minister: true
+effects:
+  - id: crit_multiplier
+    args:
+      multiplier: 1.2
+    triggers:
+      - melee_attack
+minister-description:
+  - "&7Critical hits deal 10% more."
+minister-effects:
+  - id: crit_multiplier
+    args:
+      multiplier: 1.1
+    triggers:
+      - melee_attack
+conditions: []

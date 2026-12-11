@@ -1,0 +1,11 @@
+name: "&6Overtime"
+icon: CLOCK
+description:
+  - "&7Every minion acts 4 ticks faster."
+requires-plugins: [EcoMinions]
+minister: true
+minion-effects:
+  - id: minion_speed
+    args:
+      ticks_faster: 4
+conditions: []

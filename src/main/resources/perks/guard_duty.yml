@@ -1,0 +1,17 @@
+name: "&cGuard Duty"
+icon: SHIELD
+description:
+  - "&7+20% health regeneration."
+requires-plugins: []
+minister: true
+effects:
+  - id: regen_multiplier
+    args:
+      multiplier: 1.2
+minister-description:
+  - "&7+10% health regeneration."
+minister-effects:
+  - id: regen_multiplier
+    args:
+      multiplier: 1.1
+conditions: []

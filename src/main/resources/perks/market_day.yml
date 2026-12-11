@@ -1,0 +1,19 @@
+name: "&6Market Day"
+icon: EMERALD
+description:
+  - "&7Bazaar spread cut by 25%."
+requires-plugins: [RoyalBazaar]
+minister: true
+effects:
+  - id: royal_modifier
+    args:
+      key: bazaar_spread
+      multiplier: 0.75
+minister-description:
+  - "&7Bazaar spread cut by 10%."
+minister-effects:
+  - id: royal_modifier
+    args:
+      key: bazaar_spread
+      multiplier: 0.9
+conditions: []

@@ -1,0 +1,60 @@
+name: RoyalMayors
+version: ${version}
+main: com.mystipixel.royalmayors.RoyalMayorsPlugin
+api-version: '26.2'
+author: joogiebear
+description: Seasonal mayor elections with server-wide perks.
+libraries:
+  - org.xerial:sqlite-jdbc:3.53.4.0
+  - com.zaxxer:HikariCP:7.1.0
+  - com.mysql:mysql-connector-j:26.7.0
+depend:
+  - eco
+softdepend:
+  - libreforge
+  - PlaceholderAPI
+  - EconGuard
+  - EcoMinions
+  - EcoSkills
+  - EcoPets
+  - EcoJobs
+  - EcoCrates
+  - RoyalAuctions
+  - RoyalBazaar
+  - RoyalBank
+  - RoyalSkyblock
+commands:
+  mayor:
+    description: See the mayor, the election and active perks.
+    usage: /mayor [history|perks|election]
+    aliases: [mayors]
+    permission: royalmayors.use
+  election:
+    description: Open the election ballot.
+    usage: /election
+    aliases: [ballot]
+    permission: royalmayors.use
+  mayoradmin:
+    description: Manage elections.
+    usage: /mayoradmin <status|start|end|skip|reroll|pause|resume|setmayor|void|audit|log|modifiers|reload>
+    aliases: [madmin]
+    permission: royalmayors.admin
+permissions:
+  royalmayors.use:
+    description: Open the mayor menus.
+    default: true
+  royalmayors.ballot:
+    description: Cast a ballot.
+    default: true
+  royalmayors.admin:
+    description: Manage elections.
+    default: op
+  royalmayors.admin.audit:
+    description: See which accounts share an address and how they voted.
+    default: op
+  royalmayors.bypass.eligibility:
+    description: Skip the playtime, EconGuard and requirement checks.
+    default: false
+  royalmayors.bypass.address:
+    description: Skip the per-address ballot cap.
+    default: false

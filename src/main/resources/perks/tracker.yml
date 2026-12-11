@@ -1,0 +1,11 @@
+name: "&2Tracker"
+icon: LEATHER_BOOTS
+description:
+  - "&7Move 5% faster."
+requires-plugins: []
+minister: true
+effects:
+  - id: movement_speed_multiplier
+    args:
+      multiplier: 1.05
+conditions: []

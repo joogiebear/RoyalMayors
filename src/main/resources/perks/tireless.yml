@@ -1,0 +1,17 @@
+name: "&6Tireless"
+icon: COOKED_BEEF
+description:
+  - "&7Lose hunger 30% slower."
+requires-plugins: []
+minister: true
+effects:
+  - id: hunger_multiplier
+    args:
+      multiplier: 0.7
+minister-description:
+  - "&7Lose hunger 15% slower."
+minister-effects:
+  - id: hunger_multiplier
+    args:
+      multiplier: 0.85
+conditions: []

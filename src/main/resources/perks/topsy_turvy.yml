@@ -1,0 +1,11 @@
+name: "&5Topsy Turvy"
+icon: POISONOUS_POTATO
+description:
+  - "&cLose hunger 50% faster."
+requires-plugins: []
+minister: false
+effects:
+  - id: hunger_multiplier
+    args:
+      multiplier: 1.5
+conditions: []

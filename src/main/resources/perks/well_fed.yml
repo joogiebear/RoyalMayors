@@ -1,0 +1,17 @@
+name: "&2Well Fed"
+icon: BREAD
+description:
+  - "&7Food restores 25% more."
+requires-plugins: []
+minister: true
+effects:
+  - id: food_multiplier
+    args:
+      multiplier: 1.25
+minister-description:
+  - "&7Food restores 10% more."
+minister-effects:
+  - id: food_multiplier
+    args:
+      multiplier: 1.1
+conditions: []

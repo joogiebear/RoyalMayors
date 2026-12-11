@@ -1,0 +1,19 @@
+name: "&bOpen Gates"
+icon: OAK_FENCE_GATE
+description:
+  - "&7Garden visitors arrive 25% sooner."
+requires-plugins: [RoyalGarden]
+minister: true
+effects:
+  - id: royal_modifier
+    args:
+      key: garden_visitor_timer
+      multiplier: 0.75
+minister-description:
+  - "&7Garden visitors arrive 10% sooner."
+minister-effects:
+  - id: royal_modifier
+    args:
+      key: garden_visitor_timer
+      multiplier: 0.9
+conditions: []

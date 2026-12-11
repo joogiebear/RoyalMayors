@@ -1,0 +1,17 @@
+name: "&eTrade Winds"
+icon: COMPASS
+description:
+  - "&7+25% job XP."
+requires-plugins: [EcoJobs]
+minister: true
+effects:
+  - id: job_xp_multiplier
+    args:
+      multiplier: 1.25
+minister-description:
+  - "&7+10% job XP."
+minister-effects:
+  - id: job_xp_multiplier
+    args:
+      multiplier: 1.1
+conditions: []

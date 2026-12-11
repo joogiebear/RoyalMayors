@@ -1,0 +1,15 @@
+name: "&3Sea Legs"
+icon: HEART_OF_THE_SEA
+description:
+  - "&7Dolphin's Grace while in water."
+requires-plugins: []
+minister: false
+effects:
+  - id: permanent_potion_effect
+    args:
+      effect: dolphins_grace
+      level: 1
+      icon: false
+    conditions:
+      - id: in_water
+conditions: []

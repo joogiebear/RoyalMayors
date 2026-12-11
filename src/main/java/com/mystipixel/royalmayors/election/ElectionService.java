@@ -1,0 +1,481 @@
+package com.mystipixel.royalmayors.election;
+
+import com.mystipixel.royalcommon.storage.DbExecutor;
+import com.mystipixel.royalcommon.storage.Lease;
+import com.mystipixel.royalmayors.config.Candidate;
+import com.mystipixel.royalmayors.config.Content;
+import com.mystipixel.royalmayors.config.Perk;
+import com.mystipixel.royalmayors.config.Settings;
+import com.mystipixel.royalmayors.storage.ElectionRow;
+import com.mystipixel.royalmayors.storage.Store;
+import com.mystipixel.royalmayors.storage.TermRow;
+
+import java.security.SecureRandom;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The election calendar and every write to it. Runs on the database thread only.
+ *
+ * <p>One server holds the {@code election} lease and is the only one that opens and counts elections;
+ * every server reads the same {@link Snapshot}. Casting runs on any server: it locks the election row, so a
+ * ballot can never land after the count, and the address cap is checked inside the same lock.
+ */
+public final class ElectionService {
+
+    public static final String VOID = "~void";
+    private static final String LEASE = "election";
+    private static final Duration LEASE_TTL = Duration.ofSeconds(30);
+
+    private final Store store;
+    private final DbExecutor db;
+    private final Lease lease;
+    private final String serverId;
+    private final Logger logger;
+    private final Supplier<Settings> settings;
+    private final Supplier<Content> content;
+    private final Predicate<String> pluginPresent;
+    private final Random random = new SecureRandom();
+
+    public ElectionService(Store store, DbExecutor db, String serverId, Logger logger, Supplier<Settings> settings,
+                           Supplier<Content> content, Predicate<String> pluginPresent) throws SQLException {
+        this.store = store;
+        this.db = db;
+        this.serverId = serverId;
+        this.logger = logger;
+        this.settings = settings;
+        this.content = content;
+        this.pluginPresent = pluginPresent;
+        this.lease = new Lease(store.database().tx(), store.database().prefix(), serverId);
+        this.lease.createTable();
+    }
+
+    // ---------------------------------------------------------------- tick
+
+    /** One step of the calendar, then a fresh snapshot. Database thread. */
+    public Snapshot tick() throws SQLException {
+        boolean holder;
+        try {
+            holder = lease.tryAcquireOrRenew(LEASE, LEASE_TTL);
+        } catch (SQLException e) {
+            holder = false;
+            logger.log(Level.WARNING, "Could not renew the election lease", e);
+        }
+        if (holder) {
+            boolean paused = store.database().tx().inTransaction(tx -> "1".equals(store.state(tx, "paused")));
+            if (!paused) {
+                tallyDue();
+                openIfDue();
+            }
+        }
+        return snapshot();
+    }
+
+    public Snapshot snapshot() throws SQLException {
+        return store.database().tx().inTransaction(tx -> {
+            long now = store.now(tx);
+            ElectionRow latest = store.latestElection(tx);
+            List<DrawnCandidate> candidates = latest == null ? List.of() : store.candidates(tx, latest.id());
+            Map<String, Integer> counts = latest == null ? Map.of() : store.counts(tx, latest.id());
+            TermRow term = store.currentTerm(tx);
+            boolean paused = "1".equals(store.state(tx, "paused"));
+            long next = 0;
+            if (latest != null && !latest.open()) {
+                Instant close = settings.get().calendar.upcomingClose(Instant.ofEpochMilli(latest.closesAt()),
+                        Instant.ofEpochMilli(now));
+                next = Math.max(now, settings.get().calendar.openFor(close).toEpochMilli());
+            }
+            return new Snapshot(latest, candidates, counts, term, paused, now, System.currentTimeMillis(), next);
+        });
+    }
+
+    private void tallyDue() throws SQLException {
+        long now = store.database().tx().inTransaction(store::now);
+        List<ElectionRow> due = store.database().tx().inTransaction(tx -> store.untalliedDue(tx, now));
+        for (ElectionRow row : due) {
+            tally(row.id());
+        }
+    }
+
+    /** Counts one closed election. Safe to call twice: the second call finds it already counted. */
+    void tally(long electionId) throws SQLException {
+        Settings s = settings.get();
+        Content c = content.get();
+        String summary = store.database().tx().inTransaction(tx -> {
+            store.lockElection(tx, electionId);
+            ElectionRow row = store.election(tx, electionId);
+            long now = store.now(tx);
+            if (row == null || !row.open() || row.closesAt() > now) {
+                return null;
+            }
+            List<DrawnCandidate> candidates = store.candidates(tx, electionId);
+            Map<String, Integer> counts = store.counts(tx, electionId);
+            Tally.Result result = Tally.count(candidates, counts, s.minBallots, s.lowTurnoutRandom,
+                    new Random(row.seed()));
+            if (result.outcome() == Tally.Outcome.LOW_TURNOUT_EXTEND) {
+                store.finishElection(tx, electionId, ElectionRow.EXTENDED, null, null, result.totalBallots());
+                store.audit(tx, now, "server", "tally", "election " + row.number() + ": " + result.totalBallots()
+                        + " ballots, under the minimum; the sitting term carries on");
+                return "extended";
+            }
+            DrawnCandidate mayor = result.mayor();
+            DrawnCandidate minister = result.minister();
+            String source = result.outcome() == Tally.Outcome.ELECTED ? "election" : "random";
+            store.insertTerm(tx, electionId, mayor.candidateId(), minister == null ? null : minister.candidateId(),
+                    mayor.perks(), minister == null ? null : minister.ministerPerk(), row.closesAt(), source);
+            store.finishElection(tx, electionId, ElectionRow.TALLIED, mayor.candidateId(),
+                    minister == null ? null : minister.candidateId(), result.totalBallots());
+            Candidate winner = c.candidate(mayor.candidateId());
+            if (winner != null && !winner.special()) {
+                store.saveStates(tx, List.of(BallotDraw.reset(winner, c.perks(), pluginPresent, random)));
+            }
+            store.purgeBallots(tx, electionId, s.keepBallots);
+            store.audit(tx, now, "server", "tally", "election " + row.number() + ": " + mayor.candidateId()
+                    + (minister == null ? "" : ", minister " + minister.candidateId()) + ", " + result.totalBallots()
+                    + " ballots" + (source.equals("random") ? " (low turnout, drawn at random)" : ""));
+            return mayor.candidateId();
+        });
+        if (summary != null) {
+            logger.info("Election counted: " + summary);
+        }
+    }
+
+    private void openIfDue() throws SQLException {
+        Settings s = settings.get();
+        store.database().tx().inTransaction(tx -> {
+            long now = store.now(tx);
+            ElectionRow latest = store.latestElection(tx);
+            if (latest != null && latest.open()) {
+                return null;
+            }
+            TermRow term = store.currentTerm(tx);
+            Instant nowI = Instant.ofEpochMilli(now);
+            Instant close;
+            Instant open;
+            if (latest == null) {
+                if (term == null && !s.firstTermByElection) {
+                    return null;
+                }
+                close = s.calendar.firstClose(nowI);
+                open = term == null ? nowI : s.calendar.openFor(close);
+            } else {
+                close = s.calendar.upcomingClose(Instant.ofEpochMilli(latest.closesAt()), nowI);
+                open = s.calendar.openFor(close);
+            }
+            if (nowI.isBefore(open)) {
+                return null;
+            }
+            createElection(tx, now, open.toEpochMilli(), close.toEpochMilli(), term, "server");
+            return null;
+        });
+    }
+
+    private void createElection(com.mystipixel.royalcommon.storage.Tx tx, long now, long opensAt, long closesAt,
+                                TermRow term, String actor) throws SQLException {
+        Settings s = settings.get();
+        Content c = content.get();
+        int number = store.electionCount(tx) + 1;
+        Set<String> inOffice = new HashSet<>();
+        if (term != null) {
+            inOffice.add(term.mayor());
+            if (term.minister() != null) {
+                inOffice.add(term.minister());
+            }
+        }
+        int rotation = parseInt(store.state(tx, "special-rotation"), 0);
+        long seed = random.nextLong();
+        BallotDraw.Result draw = BallotDraw.draw(c.candidates(), c.perks(), pluginPresent, store.states(tx),
+                inOffice, number, rotation, s.draw, new Random(seed));
+        if (!draw.enough()) {
+            store.insertElection(tx, number, opensAt, closesAt, ElectionRow.SKIPPED, seed, now);
+            store.audit(tx, now, actor, "skip", "election " + number + ": fewer than " + s.draw.minCandidates()
+                    + " candidates can run; the sitting term carries on");
+            logger.warning("Election " + number + " did not open: fewer than " + s.draw.minCandidates()
+                    + " candidates are available. Add candidates or lower ballot.min-candidates.");
+            return;
+        }
+        long id = store.insertElection(tx, number, opensAt, closesAt, ElectionRow.OPEN, seed, now);
+        store.insertCandidates(tx, id, draw.candidates());
+        store.saveStates(tx, draw.states().values());
+        store.setState(tx, "special-rotation", Integer.toString(draw.rotationIndex()));
+        List<String> names = new ArrayList<>();
+        for (DrawnCandidate d : draw.candidates()) {
+            names.add(d.candidateId());
+        }
+        store.audit(tx, now, actor, "open", "election " + number + ": " + String.join(", ", names));
+    }
+
+    // ---------------------------------------------------------------- ballots
+
+    /** Everything about the voter that only the main thread can read, gathered before the cast. */
+    public record Voter(UUID player, String addressHash) {
+    }
+
+    public CompletableFuture<CastResult> cast(long electionId, Voter voter, String candidateId) {
+        Settings s = settings.get();
+        return db.submit("cast", () -> store.database().tx().inTransaction(tx -> {
+            store.lockElection(tx, electionId);
+            ElectionRow row = store.election(tx, electionId);
+            long now = store.now(tx);
+            if (row == null || !row.open() || now < row.opensAt() || now >= row.closesAt()
+                    || "1".equals(store.state(tx, "paused"))) {
+                return CastResult.CLOSED;
+            }
+            boolean known = false;
+            for (DrawnCandidate d : store.candidates(tx, electionId)) {
+                known |= d.candidateId().equals(candidateId);
+            }
+            if (!known) {
+                return CastResult.NOT_CANDIDATE;
+            }
+            Long firstSeen = store.firstSeen(tx, voter.player());
+            if (!s.minAccountAge.isZero()
+                    && (firstSeen == null || firstSeen + s.minAccountAge.toMillis() > now)) {
+                return CastResult.TOO_NEW;
+            }
+            if (s.seenBeforeOpen && (firstSeen == null || firstSeen >= row.opensAt())) {
+                return CastResult.TOO_NEW;
+            }
+            String existing = store.ballotOf(tx, electionId, voter.player());
+            if (candidateId.equals(existing)) {
+                return CastResult.SAME;
+            }
+            if (existing != null && !VOID.equals(existing) && !s.allowChange) {
+                return CastResult.LOCKED;
+            }
+            if (voter.addressHash() != null
+                    && store.othersOnHash(tx, electionId, voter.addressHash(), voter.player()) >= s.maxPerAddress) {
+                return CastResult.ADDRESS_LIMIT;
+            }
+            if (existing == null) {
+                store.insertBallot(tx, electionId, voter.player(), candidateId, now, voter.addressHash(), serverId);
+                return CastResult.NEW;
+            }
+            store.updateBallot(tx, electionId, voter.player(), candidateId, now, voter.addressHash(), serverId);
+            return CastResult.CHANGED;
+        })).exceptionally(error -> {
+            logger.log(Level.WARNING, "Could not record a ballot", error);
+            return CastResult.ERROR;
+        });
+    }
+
+    public CompletableFuture<String> ballotOf(long electionId, UUID player) {
+        return db.submit("ballot", () -> store.database().tx().inTransaction(tx -> {
+            String id = store.ballotOf(tx, electionId, player);
+            return VOID.equals(id) ? null : id;
+        }));
+    }
+
+    public CompletableFuture<Void> seen(UUID player, long firstPlayed) {
+        return db.<Void>submit("seen", () -> store.database().tx().inTransaction(tx -> {
+            long now = store.now(tx);
+            long first = firstPlayed > 0 ? Math.min(firstPlayed, now) : now;
+            store.seen(tx, player, first);
+            return null;
+        })).exceptionally(error -> {
+            logger.log(Level.WARNING, "Could not record when a player was first seen", error);
+            return null;
+        });
+    }
+
+    // ---------------------------------------------------------------- admin
+
+    public CompletableFuture<String> pause(String actor, boolean paused) {
+        return db.submit("pause", () -> store.database().tx().inTransaction(tx -> {
+            store.setState(tx, "paused", paused ? "1" : null);
+            store.audit(tx, store.now(tx), actor, paused ? "pause" : "resume", null);
+            return paused ? "paused" : "resumed";
+        }));
+    }
+
+    /** Closes the open election now; the next tick counts it. */
+    public CompletableFuture<String> forceEnd(String actor) {
+        return db.submit("force-end", () -> store.database().tx().inTransaction(tx -> {
+            ElectionRow latest = store.latestElection(tx);
+            if (latest == null || !latest.open()) {
+                return "no-election";
+            }
+            store.lockElection(tx, latest.id());
+            long now = store.now(tx);
+            store.setCloses(tx, latest.id(), Math.max(latest.opensAt(), now));
+            store.audit(tx, now, actor, "force-end", "election " + latest.number());
+            return "ok";
+        }));
+    }
+
+    /** Opens the next election right now, closing after {@code length} (or the configured length). */
+    public CompletableFuture<String> startNow(String actor, Duration length) {
+        return db.submit("start", () -> store.database().tx().inTransaction(tx -> {
+            ElectionRow latest = store.latestElection(tx);
+            if (latest != null && latest.open()) {
+                return "already-open";
+            }
+            long now = store.now(tx);
+            Duration voting = length != null ? length : settings.get().calendar.electionLength();
+            createElection(tx, now, now, now + voting.toMillis(), store.currentTerm(tx), actor);
+            ElectionRow created = store.latestElection(tx);
+            return created != null && created.open() ? "ok" : "not-enough";
+        }));
+    }
+
+    /** Ends the open election without a result; the sitting term carries on. */
+    public CompletableFuture<String> skip(String actor) {
+        return db.submit("skip", () -> store.database().tx().inTransaction(tx -> {
+            ElectionRow latest = store.latestElection(tx);
+            if (latest == null || !latest.open()) {
+                return "no-election";
+            }
+            store.lockElection(tx, latest.id());
+            long now = store.now(tx);
+            store.finishElection(tx, latest.id(), ElectionRow.SKIPPED, null, null, 0);
+            store.audit(tx, now, actor, "skip", "election " + latest.number());
+            return "ok";
+        }));
+    }
+
+    /** Draws new candidates for the open election. Ballots already cast are voided, and players are told. */
+    public CompletableFuture<String> reroll(String actor) {
+        return db.submit("reroll", () -> store.database().tx().inTransaction(tx -> {
+            ElectionRow latest = store.latestElection(tx);
+            if (latest == null || !latest.open()) {
+                return "no-election";
+            }
+            store.lockElection(tx, latest.id());
+            Settings s = settings.get();
+            Content c = content.get();
+            TermRow term = store.currentTerm(tx);
+            Set<String> inOffice = new HashSet<>();
+            if (term != null) {
+                inOffice.add(term.mayor());
+                if (term.minister() != null) {
+                    inOffice.add(term.minister());
+                }
+            }
+            int rotation = parseInt(store.state(tx, "special-rotation"), 0);
+            // the special slot follows the election number, so a reroll keeps the same rotation position
+            BallotDraw.Result draw = BallotDraw.draw(c.candidates(), c.perks(), pluginPresent, store.states(tx),
+                    inOffice, latest.number(), Math.max(0, rotation - 1), s.draw, random);
+            if (!draw.enough()) {
+                return "not-enough";
+            }
+            store.deleteCandidates(tx, latest.id());
+            store.insertCandidates(tx, latest.id(), draw.candidates());
+            int voided = voidAll(tx, latest.id());
+            long now = store.now(tx);
+            store.audit(tx, now, actor, "reroll", "election " + latest.number() + ", " + voided + " ballots voided");
+            return Integer.toString(voided);
+        }));
+    }
+
+    private int voidAll(com.mystipixel.royalcommon.storage.Tx tx, long electionId) throws SQLException {
+        try (var ps = tx.connection().prepareStatement("UPDATE " + store.database().t("ballots")
+                + " SET candidate_id = ? WHERE election_id = ? AND candidate_id <> ?")) {
+            ps.setString(1, VOID);
+            ps.setLong(2, electionId);
+            ps.setString(3, VOID);
+            return ps.executeUpdate();
+        }
+    }
+
+    /** Voids one player's ballot in the open election. They may cast again; casting rewards do not repeat. */
+    public CompletableFuture<String> voidBallot(String actor, UUID player) {
+        return db.submit("void", () -> store.database().tx().inTransaction(tx -> {
+            ElectionRow latest = store.latestElection(tx);
+            if (latest == null || !latest.open()) {
+                return "no-election";
+            }
+            store.lockElection(tx, latest.id());
+            String existing = store.ballotOf(tx, latest.id(), player);
+            if (existing == null || VOID.equals(existing)) {
+                return "no-ballot";
+            }
+            long now = store.now(tx);
+            store.updateBallot(tx, latest.id(), player, VOID, now, null, serverId);
+            store.audit(tx, now, actor, "void", player + " (was " + existing + ")");
+            return "ok";
+        }));
+    }
+
+    /** Puts a mayor in office now, outside the election. The next counted election replaces them. */
+    public CompletableFuture<String> setMayor(String actor, String mayorId, String ministerId) {
+        Content c = content.get();
+        Candidate mayor = c.candidate(mayorId);
+        Candidate minister = ministerId == null ? null : c.candidate(ministerId);
+        if (mayor == null || (ministerId != null && (minister == null || minister.special() || mayor.special()))) {
+            return CompletableFuture.completedFuture("unknown");
+        }
+        return db.submit("set-mayor", () -> store.database().tx().inTransaction(tx -> {
+            Map<String, CandidateState> states = store.states(tx);
+            List<String> perks;
+            if (mayor.allPerks() || mayor.special()) {
+                perks = BallotDraw.validPerks(mayor.perks(), c.perks(), pluginPresent);
+            } else if (states.containsKey(mayor.id()) && !states.get(mayor.id()).heldPerks().isEmpty()) {
+                perks = states.get(mayor.id()).heldPerks();
+            } else {
+                perks = BallotDraw.reset(mayor, c.perks(), pluginPresent, random).heldPerks();
+            }
+            String ministerPerk = null;
+            if (minister != null) {
+                List<String> pool = new ArrayList<>();
+                for (String id : BallotDraw.validPerks(minister.perks(), c.perks(), pluginPresent)) {
+                    Perk perk = c.perk(id);
+                    if (perk.minister()) {
+                        pool.add(id);
+                    }
+                }
+                ministerPerk = pool.isEmpty() ? null : pool.get(random.nextInt(pool.size()));
+            }
+            long now = store.now(tx);
+            store.insertTerm(tx, null, mayor.id(), ministerPerk == null ? null : minister.id(), perks, ministerPerk,
+                    now, "admin");
+            store.audit(tx, now, actor, "set-mayor", mayor.id() + (minister == null ? "" : ", minister " + minister.id()));
+            return "ok";
+        }));
+    }
+
+    public CompletableFuture<List<String>> auditLines(int limit) {
+        return db.submit("audit", () -> store.database().tx().inTransaction(tx -> store.recentAudit(tx, limit)));
+    }
+
+    public CompletableFuture<List<String[]>> addressGroups(long electionId) {
+        return db.submit("audit", () -> store.database().tx().inTransaction(tx -> store.ipGroups(tx, electionId, 20)));
+    }
+
+    public CompletableFuture<List<String[]>> ballotsOnAddress(long electionId, String hashPrefix) {
+        return db.submit("audit", () -> store.database().tx().inTransaction(
+                tx -> store.ballotsOnHash(tx, electionId, hashPrefix)));
+    }
+
+    public CompletableFuture<List<TermRow>> history(int limit) {
+        return db.submit("history", () -> store.database().tx().inTransaction(tx -> store.history(tx, limit)));
+    }
+
+    public void releaseLease() {
+        try {
+            lease.release(LEASE);
+        } catch (SQLException e) {
+            logger.log(Level.FINE, "Could not release the election lease", e);
+        }
+    }
+
+    private static int parseInt(String text, int fallback) {
+        try {
+            return text == null ? fallback : Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+}

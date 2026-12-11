@@ -1,0 +1,21 @@
+name: "&cCombat Drills"
+icon: DIAMOND_SWORD
+description:
+  - "&7+30% Combat XP."
+requires-plugins: [EcoSkills]
+minister: true
+effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.3
+      skills:
+        - combat
+minister-description:
+  - "&7+10% Combat XP."
+minister-effects:
+  - id: skill_xp_multiplier
+    args:
+      multiplier: 1.1
+      skills:
+        - combat
+conditions: []
