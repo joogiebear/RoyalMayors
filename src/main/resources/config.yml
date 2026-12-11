@@ -52,7 +52,8 @@ eligibility:
   requirements: []
 
 address-check:
-  # auto: on, but off by itself behind a proxy without IP forwarding or when many players share one address.
+  # auto: on, but off by itself behind a proxy without IP forwarding, or when one address is shared by at least
+  # auto-off-when-shared-by players who are also most of the server (Geyser, a shared gateway).
   # on / off: always.
   mode: auto
   max-ballots-per-address: 2

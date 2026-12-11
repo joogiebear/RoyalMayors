@@ -37,6 +37,7 @@ import java.time.Duration
  */
 class RoyalMayorsPlugin : LibreforgePlugin() {
 
+    @Volatile
     private var settings: Settings? = null
     private val content by lazy { Content(logger) }
     private var messages: Messages? = null
@@ -85,7 +86,7 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
         this.dbExecutor = executor
         val electionService = try {
             ElectionService(Store(db), executor, serverId, logger, { settings() }, { content },
-                { name -> server.pluginManager.isPluginEnabled(name) })
+                { name -> server.pluginManager.getPlugin(name) != null })
         } catch (e: SQLException) {
             logger.severe("Could not prepare the election tables: ${e.message}. Disabling RoyalMayors.")
             server.pluginManager.disablePlugin(this)
@@ -160,7 +161,7 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
             }
         }
         messages = Messages.load(this, logger)
-        content.load(dataFolder) { name -> server.pluginManager.isPluginEnabled(name) }
+        content.load(dataFolder) { name -> server.pluginManager.getPlugin(name) != null }
         eligibility.load(settings())
         loadKey()
     }
@@ -200,7 +201,6 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
 
     override fun handleDisable() {
         controller?.stop()
-        service?.releaseLease()
         PerkLayer.clear()
         Office.set(Office.EMPTY)
         dbExecutor?.let { executor ->
@@ -209,6 +209,8 @@ class RoyalMayorsPlugin : LibreforgePlugin() {
                 logger.warning("Database work left at shutdown: ${report.leftOver()}")
             }
         }
+        // after the queue drained, so a queued tick cannot take the lease again
+        service?.releaseLease()
         database?.close()
         if (papiRegistered) {
             try {

@@ -15,8 +15,10 @@ import java.util.logging.Logger;
  * Decides whether the per-address ballot cap applies, and hashes the address when it does.
  *
  * <p>In {@code auto} mode the cap turns itself off when addresses cannot tell players apart: a private or
- * loopback address (a proxy without forwarding), or many online players sharing one address (Geyser, a
- * shared gateway). Playtime, account age and EconGuard still apply then.
+ * loopback address (a proxy without forwarding), or most online players sharing one address (Geyser, a
+ * shared gateway). A handful of accounts on one home address does not count as shared: that is the case
+ * the cap exists for. The hash is stored even while the cap is off, so the audit still shows clusters.
+ * Playtime, account age and EconGuard still apply.
  */
 public final class AddressCheck {
 
@@ -25,6 +27,11 @@ public final class AddressCheck {
     private volatile boolean crowded;
     private boolean warnedCrowded;
     private boolean warnedPrivate;
+
+    /** The hash to store with a ballot, and whether the per-address cap is enforced for it. */
+    public record Result(String hash, boolean enforce) {
+        static final Result NONE = new Result(null, false);
+    }
 
     public AddressCheck(Logger logger) {
         this.logger = logger;
@@ -38,7 +45,9 @@ public final class AddressCheck {
     public void survey(Settings settings) {
         Map<String, Integer> groups = new HashMap<>();
         int biggest = 0;
+        int online = 0;
         for (Player player : Bukkit.getOnlinePlayers()) {
+            online++;
             InetAddress address = address(player);
             if (address == null) {
                 continue;
@@ -46,7 +55,8 @@ public final class AddressCheck {
             String key = Arrays.toString(IpHasher.normalise(address));
             biggest = Math.max(biggest, groups.merge(key, 1, Integer::sum));
         }
-        boolean now = biggest >= settings.sharedAddressThreshold;
+        // shared only when that one address is also most of the server (80 % or more)
+        boolean now = biggest >= settings.sharedAddressThreshold && biggest * 5 >= online * 4;
         if (now && !warnedCrowded && settings.ipCheck == Settings.IpCheck.AUTO) {
             warnedCrowded = true;
             logger.warning(biggest + " online players share one address. The per-address ballot cap is off until that "
@@ -55,21 +65,22 @@ public final class AddressCheck {
         crowded = now;
     }
 
-    /** The hash to store with this player's ballot, or null when the cap does not apply. */
-    public String hashFor(Player player, long electionId, Settings settings) {
+    /** Main thread: the hash to store with this player's ballot, and whether the cap applies to it. */
+    public Result check(Player player, long electionId, Settings settings) {
         if (settings.ipCheck == Settings.IpCheck.OFF || hasher == null) {
-            return null;
+            return Result.NONE;
         }
         if (player.hasPermission("royalmayors.bypass.address")) {
-            return null;
+            return Result.NONE;
         }
         InetAddress address = address(player);
         if (address == null) {
-            return null;
+            return Result.NONE;
         }
+        String hash = hasher.hash(electionId, address);
         if (settings.ipCheck == Settings.IpCheck.AUTO) {
             if (crowded) {
-                return null;
+                return new Result(hash, false);
             }
             if (IpHasher.shared(address)) {
                 if (!warnedPrivate) {
@@ -77,10 +88,10 @@ public final class AddressCheck {
                     logger.warning("Players connect from private or loopback addresses, so the per-address ballot cap "
                             + "is off for them. Behind a proxy, turn on IP forwarding.");
                 }
-                return null;
+                return new Result(hash, false);
             }
         }
-        return hasher.hash(electionId, address);
+        return new Result(hash, true);
     }
 
     private static InetAddress address(Player player) {

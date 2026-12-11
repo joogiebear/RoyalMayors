@@ -51,17 +51,15 @@ public final class Calendar {
     }
 
     /**
-     * Close time of the election after one that closed at {@code previousClose}. Cycles whose voting window
-     * passed entirely before {@code now} are skipped: nobody could vote in them, so the sitting term just
-     * runs on until the next window.
+     * Close time of the election after one that closed at {@code previousClose}: the next anchor-grid
+     * boundary that is at least half a cycle after it and still ahead of {@code now}. An election ended early
+     * or started by hand therefore does not move the calendar, and cycles whose close passed while the
+     * server was down are skipped (the sitting term runs on).
      */
     public Instant upcomingClose(Instant previousClose, Instant now) {
-        ZonedDateTime close = step(previousClose.atZone(zone), 1);
-        int guard = 0;
-        while (!close.toInstant().isAfter(now) && guard++ < 100_000) {
-            close = step(close, 1);
-        }
-        return close.toInstant();
+        Instant afterPrevious = previousClose.plus(cycle.dividedBy(2));
+        Instant target = afterPrevious.isAfter(now) ? afterPrevious : now;
+        return gridAfter(target, false);
     }
 
     /**
@@ -69,16 +67,34 @@ public final class Calendar {
      * boundary at least the configured minimum away, so the calendar lines up with the anchor from then on.
      */
     public Instant firstClose(Instant now) {
-        Instant earliest = now.plus(firstElectionMin);
-        ZonedDateTime close = anchor.atZone(zone);
+        return gridAfter(now.plus(firstElectionMin), true);
+    }
+
+    /** The first grid boundary after {@code target} (or at it, when {@code inclusive}). */
+    private Instant gridAfter(Instant target, boolean inclusive) {
+        ZonedDateTime anchorTime = anchor.atZone(zone);
+        long cycleSeconds = Math.max(1, cycle.toSeconds());
+        long estimate = Math.floorDiv(Duration.between(anchorTime.toInstant(), target).toSeconds(), cycleSeconds) - 1;
+        ZonedDateTime close = stepMany(anchorTime, estimate);
         int guard = 0;
-        while (close.toInstant().isAfter(earliest) && guard++ < 100_000) {
+        while (!close.toInstant().isBefore(target) && guard++ < 1000) {
             close = step(close, -1);
         }
-        while (close.toInstant().isBefore(earliest) && guard++ < 200_000) {
+        while (guard++ < 2000) {
+            Instant at = close.toInstant();
+            if (at.isAfter(target) || (inclusive && at.equals(target))) {
+                break;
+            }
             close = step(close, 1);
         }
         return close.toInstant();
+    }
+
+    private ZonedDateTime stepMany(ZonedDateTime time, long count) {
+        if (wholeDays(cycle)) {
+            return time.plusDays(count * cycle.toDays());
+        }
+        return time.plus(cycle.multipliedBy(count));
     }
 
     private ZonedDateTime step(ZonedDateTime time, int direction) {

@@ -175,12 +175,95 @@ class ElectionServiceTest {
                 + "  seen-before-election-opened: false\n");
         settings = new Settings(yaml, Logger.getLogger("test"));
         Snapshot snap = service.tick();
+        assertEquals("ok", service.setMayor("test", "c5", null).get());
         service.cast(snap.election().id(), new ElectionService.Voter(UUID.randomUUID(), null),
                 snap.candidates().get(0).candidateId()).get();
         service.forceEnd("test").get();
         Snapshot after = service.tick();
         assertEquals(ElectionRow.EXTENDED, after.election().status());
-        assertNull(after.term());
+        assertEquals("c5", after.term().mayor());
+    }
+
+    @Test
+    void withNobodyInOfficeOneBallotElects() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("ballot:\n  min-ballots: 5\n  specials:\n    every: 0\neligibility:\n  min-account-age: 0\n"
+                + "  seen-before-election-opened: false\n");
+        settings = new Settings(yaml, Logger.getLogger("test"));
+        Snapshot snap = service.tick();
+        String cand = snap.candidates().get(0).candidateId();
+        service.cast(snap.election().id(), new ElectionService.Voter(UUID.randomUUID(), null), cand).get();
+        service.forceEnd("test").get();
+        Snapshot after = service.tick();
+        assertEquals(ElectionRow.TALLIED, after.election().status());
+        assertEquals(cand, after.term().mayor());
+    }
+
+    @Test
+    void withNobodyInOfficeAnEmptyElectionOpensAgainAtOnce() throws Exception {
+        Snapshot snap = service.tick();
+        long first = snap.election().id();
+        service.forceEnd("test").get();
+        // the count finds no ballots, and with nobody in office the next election opens in the same step
+        Snapshot again = service.tick();
+        assertEquals(ElectionRow.EXTENDED,
+                store.database().tx().inTransaction(tx -> store.election(tx, first)).status());
+        assertTrue(again.election().open());
+        assertTrue(again.election().id() > first);
+        assertTrue(again.election().opensAt() <= System.currentTimeMillis() + 1000);
+    }
+
+    @Test
+    void theCountedElectionReplacesAnAppointedMayor() throws Exception {
+        Snapshot snap = service.tick();
+        String cand = snap.candidates().get(0).candidateId();
+        service.cast(snap.election().id(), new ElectionService.Voter(UUID.randomUUID(), null), cand).get();
+        String other = cand.equals("c5") ? "c4" : "c5";
+        assertEquals("ok", service.setMayor("test", other, null).get());
+        service.forceEnd("test").get();
+        Snapshot after = service.tick();
+        assertEquals(cand, after.term().mayor());
+    }
+
+    @Test
+    void adminCommandsDoNotTouchACountedElection() throws Exception {
+        Snapshot snap = service.tick();
+        service.cast(snap.election().id(), new ElectionService.Voter(UUID.randomUUID(), null),
+                snap.candidates().get(0).candidateId()).get();
+        service.forceEnd("test").get();
+        service.tick();
+        assertEquals("no-election", service.skip("test").get());
+        assertEquals("no-election", service.reroll("test").get());
+        assertEquals("no-election", service.forceEnd("test").get());
+        ElectionRow row = store.database().tx().inTransaction(tx -> store.election(tx, snap.election().id()));
+        assertEquals(ElectionRow.TALLIED, row.status());
+    }
+
+    @Test
+    void aVoidedBallotFreesItsAddressSlot() throws Exception {
+        Snapshot snap = service.tick();
+        long id = snap.election().id();
+        String cand = snap.candidates().get(0).candidateId();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        service.cast(id, new ElectionService.Voter(a, "h1"), cand).get();
+        service.cast(id, new ElectionService.Voter(b, "h1"), cand).get();
+        assertEquals(CastResult.ADDRESS_LIMIT, service.cast(id, new ElectionService.Voter(c, "h1"), cand).get());
+        assertEquals("ok", service.voidBallot("test", a).get());
+        assertEquals(CastResult.NEW, service.cast(id, new ElectionService.Voter(c, "h1"), cand).get());
+    }
+
+    @Test
+    void aHashStoredWithoutEnforcementStillCountsLater() throws Exception {
+        Snapshot snap = service.tick();
+        long id = snap.election().id();
+        String cand = snap.candidates().get(0).candidateId();
+        service.cast(id, new ElectionService.Voter(UUID.randomUUID(), "h1", false), cand).get();
+        service.cast(id, new ElectionService.Voter(UUID.randomUUID(), "h1", false), cand).get();
+        assertEquals(CastResult.NEW, service.cast(id, new ElectionService.Voter(UUID.randomUUID(), "h1", false), cand).get());
+        assertEquals(CastResult.ADDRESS_LIMIT,
+                service.cast(id, new ElectionService.Voter(UUID.randomUUID(), "h1", true), cand).get());
     }
 
     @Test

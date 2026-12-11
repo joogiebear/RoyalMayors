@@ -31,12 +31,12 @@ ballot-same: "%prefix%&7You already chose %candidate%&7."
 ballot-locked: "%prefix%&cBallots can't be changed in this election."
 ballot-unknown: "%prefix%&cThat candidate isn't on the ballot."
 ballot-error: "%prefix%&cYour ballot could not be saved. Try again shortly."
-not-eligible-playtime: "%prefix%&cPlay for another &f%detail% &cbefore you can vote."
+not-eligible-playtime: "%prefix%&cPlay for another &f%detail% &cbefore you can cast a ballot."
 not-eligible-new: "%prefix%&cYour account is too new for this election. Accounts need &f%age% &cand must be seen before the election opened."
-not-eligible-young: "%prefix%&cYour account is too new to vote yet."
-not-eligible-flagged: "%prefix%&cYour account can't vote right now. Ask staff if you think this is a mistake."
-not-eligible-requirement: "%prefix%&cYou don't meet a requirement to vote yet."
-not-eligible-address: "%prefix%&cToo many accounts have already voted from your connection."
+not-eligible-young: "%prefix%&cYour account is too new to cast a ballot yet."
+not-eligible-flagged: "%prefix%&cYour account can't cast a ballot right now. Ask staff if you think this is a mistake."
+not-eligible-requirement: "%prefix%&cYou don't meet a requirement to cast a ballot yet."
+not-eligible-address: "%prefix%&cToo many accounts have already cast a ballot from your connection."
 
 admin-help: |-
   %prefix%&e/mayoradmin status &7- current term and election

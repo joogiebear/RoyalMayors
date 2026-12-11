@@ -61,6 +61,32 @@ class CalendarTest {
     }
 
     @Test
+    void anElectionEndedEarlyKeepsTheCalendarOnTheGrid() {
+        Calendar c = calendar(Duration.ofDays(14), Duration.ofDays(7));
+        // the Jan 29 election was ended by hand on Jan 24 at 15:37
+        Instant endedEarly = ZonedDateTime.of(2027, 1, 24, 15, 37, 0, 0, CHICAGO).toInstant();
+        Instant next = c.upcomingClose(endedEarly, endedEarly);
+        assertEquals(ZonedDateTime.of(2027, 2, 12, 18, 0, 0, 0, CHICAGO).toInstant(), next);
+    }
+
+    @Test
+    void aShortElectionStartedByHandIsFollowedByTheGrid() {
+        Calendar c = calendar(Duration.ofDays(14), Duration.ofDays(7));
+        Instant manualClose = ZonedDateTime.of(2027, 1, 20, 10, 10, 0, 0, CHICAGO).toInstant();
+        Instant next = c.upcomingClose(manualClose, manualClose);
+        assertEquals(ZonedDateTime.of(2027, 1, 29, 18, 0, 0, 0, CHICAGO).toInstant(), next);
+    }
+
+    @Test
+    void anOldAnchorWithAShortCycleStillFindsTheGrid() {
+        Calendar c = new Calendar(CHICAGO, LocalDateTime.parse("2020-01-01T18:00"), Duration.ofMinutes(30),
+                Duration.ofMinutes(10), Duration.ofMinutes(1));
+        Instant now = Instant.parse("2027-06-01T12:07:00Z");
+        Instant next = c.upcomingClose(now.minusSeconds(60), now);
+        assertEquals(Instant.parse("2027-06-01T12:30:00Z"), next);
+    }
+
+    @Test
     void votingNeverLongerThanTheCycle() {
         Calendar c = calendar(Duration.ofDays(5), Duration.ofDays(9));
         assertEquals(Duration.ofDays(5), c.electionLength());

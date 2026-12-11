@@ -318,8 +318,8 @@ public final class MayorController implements Listener {
             return;
         }
         long electionId = snap.election().id();
-        String hash = addressCheck.hashFor(player, electionId, settings());
-        service.cast(electionId, new ElectionService.Voter(id, hash), candidateId)
+        AddressCheck.Result address = addressCheck.check(player, electionId, settings());
+        service.cast(electionId, new ElectionService.Voter(id, address.hash(), address.enforce()), candidateId)
                 .whenComplete((result, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
                     casting.remove(id);
                     CastResult r = error != null || result == null ? CastResult.ERROR : result;

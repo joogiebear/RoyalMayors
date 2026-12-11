@@ -19,10 +19,6 @@ softdepend:
   - EcoPets
   - EcoJobs
   - EcoCrates
-  - RoyalAuctions
-  - RoyalBazaar
-  - RoyalBank
-  - RoyalSkyblock
 commands:
   mayor:
     description: See the mayor, the election and active perks.

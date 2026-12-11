@@ -41,18 +41,21 @@ public final class IpHasher {
             byte[] fresh = new byte[32];
             new SecureRandom().nextBytes(fresh);
             Files.createDirectories(file.toAbsolutePath().getParent());
+            createPrivate(file);
             Files.writeString(file, Base64.getEncoder().encodeToString(fresh) + "\n", StandardCharsets.UTF_8);
-            restrict(file);
         }
         String text = Files.readString(file, StandardCharsets.UTF_8).trim();
         return new IpHasher(Base64.getDecoder().decode(text));
     }
 
-    private static void restrict(Path file) {
+    // owner-only from the moment it exists, so the key is never readable under a loose umask
+    private static void createPrivate(Path file) throws IOException {
         try {
-            Files.setPosixFilePermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
-        } catch (UnsupportedOperationException | IOException ignored) {
+            Files.createFile(file, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+        } catch (UnsupportedOperationException e) {
             // not a POSIX file system (Windows); the data folder's own permissions apply
+            Files.createFile(file);
         }
     }
 

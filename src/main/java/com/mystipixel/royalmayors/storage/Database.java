@@ -108,7 +108,7 @@ public final class Database implements AutoCloseable {
         String text = dialect == Dialect.MYSQL ? "TEXT" : "TEXT";
         try (Statement s = connection.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("elections") + " ("
-                    + "id " + id + ", number INT NOT NULL, opens_at BIGINT NOT NULL, closes_at BIGINT NOT NULL, "
+                    + "id " + id + ", number INT NOT NULL UNIQUE, opens_at BIGINT NOT NULL, closes_at BIGINT NOT NULL, "
                     + "status VARCHAR(16) NOT NULL, seed BIGINT NOT NULL, winner VARCHAR(64), minister VARCHAR(64), "
                     + "total INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("candidates") + " ("
@@ -120,9 +120,13 @@ public final class Database implements AutoCloseable {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("ballots") + " ("
                     + "election_id BIGINT NOT NULL, player_uuid CHAR(36) NOT NULL, candidate_id VARCHAR(64) NOT NULL, "
                     + "cast_at BIGINT NOT NULL, ip_hash VARCHAR(64), server_id VARCHAR(64) NOT NULL, "
-                    + "rewarded INT NOT NULL DEFAULT 0, PRIMARY KEY (election_id, player_uuid))");
-            s.executeUpdate("CREATE INDEX " + (dialect == Dialect.MYSQL ? "" : "IF NOT EXISTS ")
-                    + t("ballots_ip") + " ON " + t("ballots") + " (election_id, ip_hash)");
+                    + "rewarded INT NOT NULL DEFAULT 0, PRIMARY KEY (election_id, player_uuid)"
+                    // MySQL has no CREATE INDEX IF NOT EXISTS, so the index lives in the table there
+                    + (dialect == Dialect.MYSQL ? ", INDEX " + t("ballots_ip") + " (election_id, ip_hash)" : "") + ")");
+            if (dialect != Dialect.MYSQL) {
+                s.executeUpdate("CREATE INDEX IF NOT EXISTS " + t("ballots_ip") + " ON " + t("ballots")
+                        + " (election_id, ip_hash)");
+            }
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("terms") + " ("
                     + "id " + id + ", election_id BIGINT, mayor VARCHAR(64) NOT NULL, minister VARCHAR(64), "
                     + "perks " + text + " NOT NULL, minister_perk VARCHAR(64), started_at BIGINT NOT NULL, "

@@ -163,7 +163,8 @@ public final class Store {
     public void finishElection(Tx tx, long id, String status, String winner, String minister, int total)
             throws SQLException {
         try (PreparedStatement ps = tx.connection().prepareStatement(
-                "UPDATE " + t("elections") + " SET status = ?, winner = ?, minister = ?, total = ? WHERE id = ?")) {
+                "UPDATE " + t("elections") + " SET status = ?, winner = ?, minister = ?, total = ? "
+                        + "WHERE id = ? AND status = 'open'")) {
             ps.setString(1, status);
             setNullable(ps, 2, winner);
             setNullable(ps, 3, minister);
@@ -175,11 +176,32 @@ public final class Store {
 
     public void setCloses(Tx tx, long id, long closesAt) throws SQLException {
         try (PreparedStatement ps = tx.connection().prepareStatement(
-                "UPDATE " + t("elections") + " SET closes_at = ? WHERE id = ?")) {
+                "UPDATE " + t("elections") + " SET closes_at = ? WHERE id = ? AND status = 'open'")) {
             ps.setLong(1, closesAt);
             ps.setLong(2, id);
             ps.executeUpdate();
         }
+    }
+
+    /** Locks the newest election row, as the first read of the transaction; null when there is none. */
+    public Long lockLatestElection(Tx tx) throws SQLException {
+        try (Statement s = tx.connection().createStatement();
+             ResultSet rs = s.executeQuery("SELECT id FROM " + t("elections") + " ORDER BY id DESC LIMIT 1"
+                     + tx.dialect().forUpdate())) {
+            return rs.next() ? rs.getLong(1) : null;
+        }
+    }
+
+    /**
+     * Serialises opening elections across servers: the lease holder's calendar and an admin's start both
+     * take this row lock first, and elections.number is unique as a second guard.
+     */
+    public void lockCalendar(Tx tx) throws SQLException {
+        try (PreparedStatement ps = tx.connection().prepareStatement(
+                tx.dialect().insertIgnore() + " INTO " + t("state") + " (name, value) VALUES ('calendar', '1')")) {
+            ps.executeUpdate();
+        }
+        tx.lock(t("state"), "name", "calendar");
     }
 
     /** Locks the election row for the rest of the transaction; casting and counting both take this lock. */
@@ -233,7 +255,8 @@ public final class Store {
     /** Other players who already cast a ballot from this address hash in this election. */
     public int othersOnHash(Tx tx, long electionId, String ipHash, UUID player) throws SQLException {
         try (PreparedStatement ps = tx.connection().prepareStatement(
-                "SELECT COUNT(*) FROM " + t("ballots") + " WHERE election_id = ? AND ip_hash = ? AND player_uuid <> ?")) {
+                "SELECT COUNT(*) FROM " + t("ballots") + " WHERE election_id = ? AND ip_hash = ? AND player_uuid <> ? "
+                        + "AND candidate_id <> '" + com.mystipixel.royalmayors.election.ElectionService.VOID + "'")) {
             ps.setLong(1, electionId);
             ps.setString(2, ipHash);
             ps.setString(3, player.toString());
@@ -270,6 +293,17 @@ public final class Store {
             ps.setString(4, serverId);
             ps.setLong(5, electionId);
             ps.setString(6, player.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Marks one ballot void; the address hash stays for the audit but no longer counts toward the cap. */
+    public void voidBallot(Tx tx, long electionId, UUID player) throws SQLException {
+        try (PreparedStatement ps = tx.connection().prepareStatement(
+                "UPDATE " + t("ballots") + " SET candidate_id = ? WHERE election_id = ? AND player_uuid = ?")) {
+            ps.setString(1, com.mystipixel.royalmayors.election.ElectionService.VOID);
+            ps.setLong(2, electionId);
+            ps.setString(3, player.toString());
             ps.executeUpdate();
         }
     }
@@ -332,10 +366,13 @@ public final class Store {
 
     public List<String[]> ballotsOnHash(Tx tx, long electionId, String hashPrefix) throws SQLException {
         List<String[]> out = new ArrayList<>();
+        if (hashPrefix == null || !hashPrefix.matches("[0-9a-f]{8,64}")) {
+            return out;
+        }
         try (PreparedStatement ps = tx.connection().prepareStatement(
                 "SELECT player_uuid, candidate_id FROM " + t("ballots") + " WHERE election_id = ? AND ip_hash LIKE ?")) {
             ps.setLong(1, electionId);
-            ps.setString(2, hashPrefix.replace("%", "") + "%");
+            ps.setString(2, hashPrefix + "%");
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     out.add(new String[]{rs.getString(1), rs.getString(2)});
@@ -349,7 +386,7 @@ public final class Store {
 
     public TermRow currentTerm(Tx tx) throws SQLException {
         try (Statement s = tx.connection().createStatement();
-             ResultSet rs = s.executeQuery("SELECT * FROM " + t("terms") + " ORDER BY started_at DESC, id DESC LIMIT 1")) {
+             ResultSet rs = s.executeQuery("SELECT * FROM " + t("terms") + " ORDER BY id DESC LIMIT 1")) {
             return rs.next() ? term(rs) : null;
         }
     }
@@ -357,7 +394,7 @@ public final class Store {
     public List<TermRow> history(Tx tx, int limit) throws SQLException {
         List<TermRow> out = new ArrayList<>();
         try (Statement s = tx.connection().createStatement();
-             ResultSet rs = s.executeQuery("SELECT * FROM " + t("terms") + " ORDER BY started_at DESC, id DESC LIMIT "
+             ResultSet rs = s.executeQuery("SELECT * FROM " + t("terms") + " ORDER BY id DESC LIMIT "
                      + Math.max(1, limit))) {
             while (rs.next()) {
                 out.add(term(rs));

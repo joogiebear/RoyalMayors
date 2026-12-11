@@ -33,7 +33,7 @@ public final class Tally {
         if (candidates.isEmpty()) {
             return new Result(Outcome.LOW_TURNOUT_EXTEND, null, null, total);
         }
-        if (total < Math.max(0, minBallots)) {
+        if (total < Math.max(1, minBallots)) {
             if (!randomOnLowTurnout) {
                 return new Result(Outcome.LOW_TURNOUT_EXTEND, null, null, total);
             }

@@ -55,6 +55,26 @@ public final class BallotDraw {
             Settings settings,
             Random random
     ) {
+        return draw(candidates, perks, pluginPresent, states, inOffice, electionNumber, rotationIndex, settings,
+                random, true);
+    }
+
+    /**
+     * As {@link #draw(Map, Map, Predicate, Map, Set, int, int, Settings, Random)}; with {@code grow} false the
+     * held perks are used as they are (a reroll of a ballot whose growth was already rolled when it opened).
+     */
+    public static Result draw(
+            Map<String, Candidate> candidates,
+            Map<String, Perk> perks,
+            Predicate<String> pluginPresent,
+            Map<String, CandidateState> states,
+            Set<String> inOffice,
+            int electionNumber,
+            int rotationIndex,
+            Settings settings,
+            Random random,
+            boolean grow
+    ) {
         Map<String, CandidateState> newStates = new LinkedHashMap<>(states);
 
         // 1. perk growth, for every regular not in office, drawn or not
@@ -72,7 +92,7 @@ public final class BallotDraw {
                 newStates.put(candidate.id(), state);
                 continue;
             }
-            if (inOffice.contains(candidate.id())) {
+            if (inOffice.contains(candidate.id()) || !grow) {
                 continue;
             }
             List<String> held = new ArrayList<>(state.heldPerks());

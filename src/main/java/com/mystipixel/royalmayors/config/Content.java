@@ -22,8 +22,9 @@ import java.util.logging.Logger;
 public final class Content {
 
     private final Logger logger;
-    private Map<String, Perk> perks = Map.of();
-    private Map<String, Candidate> candidates = Map.of();
+    // swapped on the main thread at reload, read on the database thread
+    private volatile Map<String, Perk> perks = Map.of();
+    private volatile Map<String, Candidate> candidates = Map.of();
 
     public Content(Logger logger) {
         this.logger = logger;
